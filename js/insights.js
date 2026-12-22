@@ -11,7 +11,7 @@ export const NOMES = {
 /** Lista de conclusões, da mais importante para a menos. Cada uma diz o que fazer. */
 export function insights(S, exs, hoje) {
   const out = [], { perfil, metas, pesos, diario, treinos } = S;
-  const add = (peso, tipo, titulo, texto) => out.push({ peso, tipo, titulo, texto });
+  const add = (peso, tipo, titulo, texto, acao) => out.push({ peso, tipo, titulo, texto, acao });
   const p = C.pesoAtual(pesos), r = C.ritmo(pesos, hoje), ad = C.aderencia(diario, metas, hoje);
 
   if (p && r != null) {
@@ -62,6 +62,9 @@ export function insights(S, exs, hoje) {
     const pouco = MAIORES.filter((m) => (s[m] || 0) < 6);
     if (pouco.length) add(5, 'info', `Pouco volume em ${pouco.map((m) => NOMES[m].toLowerCase()).join(', ')}`, 'Menos de 6 séries nos últimos 7 dias. Para manter músculo, mire perto de 10 por semana.');
   } else if (treinos.length && !semana.length) add(6, 'aviso', 'Uma semana sem treinar', 'Volte com a ficha mais curta e a mesma carga da última vez, com uma série a menos por exercício.');
+
+  const pesadas = C.semanasPesadas(treinos, hoje);
+  if (pesadas >= 6 && !C.emLeve(S.descarga, hoje)) add(caindo.length ? 9 : 4, 'info', `${pesadas} semanas pesadas seguidas`, 'No déficit o corpo recupera mais devagar. Uma semana com menos séries e 85% da carga tira o cansaço sem perder força.', 'leve');
 
   const dias = Array.from({ length: 7 }, (_, i) => diario[C.somaDias(hoje, -i)] || {});
   const sono = C.media(dias.map((d) => d.sono).filter(Boolean)), fome = C.media(dias.map((d) => d.fome).filter(Boolean));

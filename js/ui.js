@@ -1,20 +1,13 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { deIso, isoDe, n1 } from './calc.js';
+import { TRACOS, CHEIOS, COMIDA, CORPO } from './arte.js';
+import { figura } from './nomes.js';
 export { html, useState, useEffect, useRef };
 export { n1 };
 
-const TRACOS = {
-  hoje: 'M3 12h3m12 0h3M6 7v10M9 5v14M15 5v14M18 7v10M9 12h6',
-  treino: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h4',
-  dieta: 'M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-2 1-3 4-3 7s1 3 3 3v8',
-  evolucao: 'M4 19h16M5 15l4-5 4 3 6-8',
-  coach: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
-  mais: 'M12 5v14M5 12h14', menos: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', ok: 'M5 12.5l4.5 4.5L19 7',
-  perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6', busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',
-  camera: 'M4 7h4l2-3h4l2 3h4v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', esq: 'M15 5l-7 7 7 7', dir: 'M9 5l7 7-7 7', cima: 'M6 15l6-6 6 6', baixo: 'M6 9l6 6 6-6',
-  enviar: 'M12 20V5M5 11l7-7 7 7', lixo: 'M5 7h14M10 7V4h4v3M7 7l1 14h8l1-14', editar: 'M4 20h4L19 9l-4-4L4 16z', parar: 'M7 7h10v10H7z',
-};
-export const Ic = ({ n, t = 22 }) => html`<svg class="ic" width=${t} height=${t} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${TRACOS[n]} /></svg>`;
+/** Traço por padrão; `f` usa a versão cheia (aba ativa, ícones de cartão). */
+export const Ic = ({ n, t = 22, f }) => html`<svg class="ic" width=${t} height=${t} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d=${(f && CHEIOS[n]) || TRACOS[n]} /></svg>`;
+export const Comida = ({ nome, t = 28 }) => html`<span class="comida" aria-hidden="true"><svg width=${t} height=${t} viewBox="0 0 32 32" dangerouslySetInnerHTML=${{ __html: COMIDA[figura(nome)] }} /></span>`;
 
 export const dataCurta = (iso) => deIso(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ');
 export const dataLonga = (iso) => { const t = deIso(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); };
@@ -24,12 +17,12 @@ export const relogio = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.f
 
 // ---------- Folha que sobe do rodapé ----------
 
-export function Folha({ titulo, fechar, children, rodape }) {
+export function Folha({ titulo, fechar, children, rodape, cheia }) {
   const r = useRef();
   useEffect(() => { const d = r.current; if (!d.open) d.showModal(); return () => d.open && d.close(); }, []);
-  return html`<dialog ref=${r} class="folha" aria-label=${titulo} onCancel=${(e) => { if (e.target !== r.current) return; e.preventDefault(); fechar(); }} onClick=${(e) => e.target === r.current && fechar()}>
+  return html`<dialog ref=${r} class=${"folha" + (cheia ? " cheia" : "")} aria-label=${titulo} onCancel=${(e) => { if (e.target !== r.current) return; e.preventDefault(); fechar(); }} onClick=${(e) => e.target === r.current && fechar()}>
     <div class="folha-in">
-      <header><h2>${titulo}</h2><button class="redondo" aria-label="Fechar" onClick=${fechar}><${Ic} n="x" /></button></header>
+      <header><h2>${titulo}</h2><button class="redondo cinza" aria-label="Fechar" onClick=${fechar}><${Ic} n="x" t="16" /></button></header>
       <div class="folha-corpo">${children}</div>
       ${rodape && html`<footer>${rodape}</footer>`}
     </div>
@@ -63,22 +56,16 @@ export function Avisos() {
   return html`<div class="toast-area" popover="manual" role="status" ref=${r}>${a && html`<div class="toast" key=${a.k}><span>${a.texto}</span>${a.desfazer && html`<button onClick=${() => { a.desfazer(); setA(null); }}>Desfazer</button>`}</div>`}</div>`;
 }
 
-// ---------- A barra: cada refeição é uma anilha ----------
+// ---------- Mapa muscular ----------
 
-export const COR_REF = { 'Café': 'amarela', 'Almoço': 'vermelha', 'Lanche': 'branca', 'Jantar': 'verde', 'Ceia': 'preta' };
-/** partes: [{nome, v, cor}] ; meta: valor que enche a barra. */
-export function Barra({ partes, meta, rotulo }) {
-  const W = 340, x0 = 44, util = 262, total = partes.reduce((s, p) => s + p.v, 0);
-  const esc = util / Math.max(meta, total), fimMeta = x0 + meta * esc;
-  let x = x0;
-  const alt = (v) => 54 + Math.min(1, v / (meta * 0.4)) * 58;
-  return html`<svg class="barra" viewBox="0 0 ${W} 124" role="img" aria-label=${rotulo}>
-    <rect class="aco" x="-20" y="57" width="52" height="10" /><rect class="aco" x="30" y="44" width="12" height="36" rx="2" />
-    <rect class="aco manga" x="42" y="53" width=${util + 8} height="18" rx="3" />
-    ${partes.filter((p) => p.v > 0).map((p) => { const w = Math.max(5, p.v * esc), h = alt(p.v), xi = x; x += w; return html`<g key=${p.nome} class=${'anilha ' + p.cor}><rect x=${xi + 0.75} y=${62 - h / 2} width=${w - 1.5} height=${h} rx="4" /><rect class="friso" x=${xi + 0.75} y=${62 - h / 2 + 7} width=${w - 1.5} height="2" /><rect class="friso" x=${xi + 0.75} y=${62 + h / 2 - 9} width=${w - 1.5} height="2" /></g>`; })}
-    ${total > meta && html`<path class="limite" d="M${fimMeta} 0V124" />`}
-  </svg>`;
-}
+const PARTE = { chest: 'peito', 'upper-back': 'costas', 'front-deltoids': 'ombros', 'back-deltoids': 'ombros', trapezius: 'trapezio', biceps: 'biceps', forearm: 'antebraco', triceps: 'triceps', quadriceps: 'quadriceps', hamstring: 'posterior', gluteal: 'gluteos', adductor: 'adutores', calves: 'panturrilha', 'left-soleus': 'panturrilha', 'right-soleus': 'panturrilha', 'lower-back': 'lombar', abs: 'abdomen', obliques: 'abdomen' };
+/** series: {musculo: n}. Três tons: pouco (até 4), médio (até 10) e bastante. */
+export const Corpo = ({ series, rotulo }) => html`<div class="corpo" role="img" aria-label=${rotulo}>${['frente', 'costas'].map((l) => html`<svg key=${l} viewBox="0 0 100 200">${CORPO[l].map(([m, pts], i) => { const v = series[PARTE[m]] || 0; return html`<polygon key=${i} points=${pts} class=${v ? (v < 4 ? 'n1' : v < 10 ? 'n2' : 'n3') : ''} />`; })}</svg>`)}</div>`;
+
+/** Anel pequeno de progresso; k de 0 a 1. */
+export const Anel = ({ k, t = 34, children }) => html`<span class="anel" style=${`width:${t}px;height:${t}px`}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" /><circle class="v" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray=${`${Math.min(100, Math.max(0, k * 100))} 100`} /></svg>${children}</span>`;
+export const Faisca = ({ v }) => { if (v.length < 2) return null; const a = Math.min(...v), b = Math.max(...v), y = (x) => 26 - ((x - a) / (b - a || 1)) * 22; return html`<svg class="faisca" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d=${v.map((x, i) => `${i ? 'L' : 'M'}${((i / (v.length - 1)) * 100).toFixed(1)} ${y(x).toFixed(1)}`).join('')} /></svg>`; };
+export const Segmento = ({ rotulo, valor, mudar, ops }) => html`<div class="segmento" role="tablist" aria-label=${rotulo}>${ops.map(([k, n]) => html`<button key=${k} role="tab" aria-selected=${valor === k} onClick=${() => mudar(k)}>${n}</button>`)}</div>`;
 
 // ---------- Gráficos ----------
 
@@ -124,10 +111,10 @@ export function Colunas({ titulo, dias, alvo, nomeAlvo, un }) {
       <text x=${L} y=${H - 6}>${dataCurta(dias[0].data)}</text><text x=${w - R} y=${H - 6} text-anchor="end">${dataCurta(dias[dias.length - 1].data)}</text>
     </svg></div><p class="nota">Linha tracejada: ${nomeAlvo}.</p></figure>`;
 }
-export const Medidor = ({ nome, v, meta, un = 'g' }) => html`<div class="medidor"><span>${nome}</span><b>${mil(v)}<small> / ${mil(meta)} ${un}</small></b><i><u style=${`width:${Math.min(100, (v / meta) * 100 || 0)}%`} /></i></div>`;
+export const Macros = ({ t, m }) => html`<div class="macros">${[['Proteína', t.p, m.prot, 'p'], ['Carbo', t.c, m.carb, 'c'], ['Gordura', t.g, m.gord, 'g']].map(([n, v, x, c]) => html`<div key=${c} class=${'mac ' + c}><span>${n}</span><i><u style=${`width:${Math.min(100, (v / x) * 100 || 0)}%`} /></i><b>${mil(v)}<small>/${mil(x)} g</small></b></div>`)}</div>`;
 
 // Cada folha tem 14 exercícios empilhados, com o começo do movimento à esquerda e o fim à direita.
-export const Demo = ({ e, grande }) => (e.proprio ? html`<span class=${'demo sem' + (grande ? ' grande' : '')}><${Ic} n="hoje" /></span>`
+export const Demo = ({ e, grande }) => (e.proprio ? html`<span class=${'demo sem' + (grande ? ' grande' : '')}><${Ic} n="treino" f /></span>`
   : html`<span class=${'demo' + (grande ? ' grande' : '')} role="img" aria-label=${`Movimento: ${e.nome}`} style=${`background-image:url(img/ex/${e.foto[0]}.webp);background-position-y:${(e.foto[1] / 13) * 100}%`} />`);
 
 export async function reduzFoto(arq, lado = 1200) {
@@ -138,5 +125,13 @@ export async function reduzFoto(arq, lado = 1200) {
     c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
   } finally { URL.revokeObjectURL(url); }
+}
+/** Entrega um arquivo: folha de compartilhar no iPhone, download no resto. Devolve false se a pessoa desistiu. */
+export async function entregar(nome, texto, tipo) {
+  if (window.claude?.use) { const d = await window.claude.use('downloads'); if (!d) throw new Error('Baixar arquivo não está disponível aqui.'); await d.save({ filename: nome, data: new Blob([texto], { type: tipo }) }); return true; }
+  const f = new File([texto], nome, { type: tipo });
+  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; throw e; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
 }
 export { isoDe };

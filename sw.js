@@ -1,6 +1,6 @@
 // Gerado por tools/build-sw.mjs. Não edite à mão.
-const VERSAO = 'barra-4e3b57992208', FOTOS = 'barra-fotos';
-const NUCLEO = ["./","css/app.css","data/exercises.json","data/foods.json","fonts/archivo.woff2","img/icone-180.png","img/icone-192.png","img/icone-512.png","index.html","js/app.js","js/calc.js","js/coach.js","js/dados.js","js/insights.js","js/store.js","js/telas/coach.js","js/telas/dieta.js","js/telas/evolucao.js","js/telas/hoje.js","js/telas/perfil.js","js/telas/treino.js","js/ui.js","manifest.webmanifest","vendor/anthropic.js","vendor/preact-htm.js"];
+const VERSAO = 'barra-d90bebf06f8c', FOTOS = 'barra-fotos';
+const NUCLEO = ["./","css/app.css","data/exercises.json","data/foods.json","img/icone-180.png","img/icone-192.png","img/icone-512.png","index.html","js/app.js","js/arte.js","js/barras.js","js/calc.js","js/coach.js","js/dados.js","js/insights.js","js/nomes.js","js/store.js","js/telas/coach.js","js/telas/dieta.js","js/telas/evolucao.js","js/telas/hoje.js","js/telas/perfil.js","js/telas/treino.js","js/ui.js","manifest.webmanifest","vendor/anthropic.js","vendor/barras.js","vendor/preact-htm.js"];
 const IMAGENS = ["img/ex/0.webp","img/ex/1.webp","img/ex/2.webp","img/ex/3.webp","img/ex/4.webp","img/ex/5.webp","img/ex/6.webp","img/ex/7.webp","img/ex/8.webp","img/ex/9.webp"];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(NUCLEO.map((u) => new Request(u, { cache: 'reload' }))))));

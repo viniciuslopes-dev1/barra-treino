@@ -1,7 +1,8 @@
-import { html, useState, useRef, useEffect, Folha, Num, Texto, Opcoes, Confirma, aviso, Ic, mil } from '../ui.js';
+import { html, useState, useRef, useEffect, Folha, Num, Texto, Opcoes, Confirma, aviso, Ic, mil, entregar } from '../ui.js';
 import * as C from '../calc.js';
 import { S, salvar, hoje, noClaude, exportar, importar, apagarTudo } from '../store.js';
 import { MODELOS } from '../coach.js';
+import { FolhaLeve } from './treino.js';
 
 const ATIV = [[1.35, 'Quase parado', 'Sentado o dia todo, poucos passos'], [1.5, 'Leve', 'Treino 3 a 4 vezes, 6 a 8 mil passos'], [1.65, 'Ativo', 'Treino 5 vezes ou trabalho em pé'], [1.8, 'Muito ativo', 'Trabalho físico e treino']];
 const RITMOS = [[0.25, 'Bem leve', '0,25% do peso por semana'], [0.5, 'Tranquilo', '0,5% do peso por semana'], [0.75, 'Firme', '0,75% do peso por semana'], [1, 'No limite', '1% do peso por semana']];
@@ -18,13 +19,13 @@ function Campos({ p, muda, peso, setPeso }) {
     <${Opcoes} coluna rotulo="Velocidade para emagrecer" valor=${p.ritmo} mudar=${(v) => muda({ ritmo: v })} ops=${RITMOS} />
     ${erroPerfil(p, peso) && html`<p class="erro" role="alert">${erroPerfil(p, peso)}</p>`}`;
 }
-const Conta = ({ m }) => html`<div class="conta"><p><b>${mil(m.kcal)} kcal por dia</b> para um gasto de ${mil(m.gasto)}.</p><p>${m.prot} g de proteína, ${m.carb} g de carboidrato, ${m.gord} g de gordura.</p>${m.noPiso && html`<p>Parei no mínimo seguro. A perda vai ser mais lenta que o ritmo escolhido.</p>`}</div>`;
+const Conta = ({ m }) => html`<div class="cx resumo-meta"><p><b>${mil(m.kcal)} kcal</b> por dia<br /><span class="nota">Você gasta perto de ${mil(m.gasto)}.</span></p><div class="fatos"><div class="fato"><span>Proteína</span><b>${m.prot} g</b></div><div class="fato"><span>Carbo</span><b>${m.carb} g</b></div><div class="fato"><span>Gordura</span><b>${m.gord} g</b></div></div>${m.noPiso && html`<p class="nota">Parei no mínimo seguro. A perda vai ser mais lenta que o ritmo escolhido.</p>`}</div>`;
 
 export function Inicio() {
   const [p, setP] = useState({ sexo: '', atividade: 1.5, ritmo: 0.75 }), [peso, setPeso] = useState(null), [msg, setMsg] = useState('');
   const arq = useRef(), ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso);
   const comecar = () => { S.perfil = p; S.metas = m; S.pesos[hoje()] = peso; salvar('base'); scrollTo(0, 0); };
-  return html`<main class="inicio"><div class="campo-azul"><h1>Treino, comida e peso na mesma barra</h1><p>Responda uma vez. O app calcula quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
+  return html`<main class="inicio"><div class="capa"><img src="img/icone-180.png" alt="" /><h1>Vamos calcular suas metas</h1><p>Com seis respostas o app estima quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
     <div class="miolo"><${Campos} p=${p} muda=${(x) => setP({ ...p, ...x })} peso=${peso} setPeso=${setPeso} />
     ${m && html`<${Conta} m=${m} />`}
     <button class="bt" disabled=${!ok} onClick=${comecar}>Começar</button>
@@ -40,14 +41,11 @@ export function Perfil({ fechar }) {
   const ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso, usaReal ? real : null);
   const recalcular = () => { S.perfil = p; S.metas = m; salvar('base'); aviso('Metas atualizadas'); fechar(); };
   return html`<${Folha} titulo="Perfil e metas" fechar=${fechar}>
-    <section class="bloco"><h3>Metas de hoje</h3><div class="linhas">
-      <button onClick=${() => setSub('metas')}><span>Calorias e macros</span><b>${mil(S.metas.kcal)} kcal, ${S.metas.prot} g prot</b><${Ic} n="dir" t="18" /></button>
-      <button onClick=${() => setSub('ia')}><span>IA</span><b>${noClaude() ? 'Conectada pelo Claude' : S.cfg.chave ? 'Chave salva' : 'Falta a chave'}</b><${Ic} n="dir" t="18" /></button>
-      <button onClick=${() => setSub('backup')}><span>Backup</span><b>Exportar ou importar</b><${Ic} n="dir" t="18" /></button></div></section>
+    <div class="linhas">${[['metas', 'alvo', 'Metas', `${mil(S.metas.kcal)} kcal, ${S.metas.prot} g prot`], ['ia', 'coach', 'IA', noClaude() ? 'Pelo Claude' : S.cfg.chave ? 'Ligada' : 'Desligada'], ['lembretes', 'sino', 'Lembretes', S.lembretes ? `${Object.values(S.lembretes).filter((x) => x.on).length} ligados` : 'Nenhum'], ['leve', 'leve', 'Semana leve', S.descarga?.fim >= hoje() ? 'Marcada' : 'Programar'], ['backup', 'nuvem', 'Backup', '']].map(([k, ic, n, v]) => html`<button onClick=${() => setSub(k)}><${Ic} n=${ic} t="22" f /><span>${n}</span><b>${v}</b><${Ic} n="dir" t="16" /></button>`)}</div>
     <section class="bloco"><h3>Recalcular pelo seu perfil</h3><${Campos} p=${p} muda=${(x) => setP({ ...p, ...x })} peso=${peso} />
     ${real && html`<${Opcoes} coluna rotulo="Qual gasto usar" valor=${usaReal} mudar=${setReal} ops=${[[true, `Medido: ${mil(real)} kcal`, 'Calculado do que você comeu e do seu peso'], [false, 'Fórmula', 'Estimativa por peso, altura e idade']]} />`}
     ${m && html`<${Conta} m=${m} />`}<button class="bt" disabled=${!ok} onClick=${recalcular}>Usar estas metas</button></section>
-    ${sub === 'metas' && html`<${Metas} fechar=${() => setSub(null)} />`}${sub === 'ia' && html`<${Chave} fechar=${() => setSub(null)} />`}${sub === 'backup' && html`<${Backup} fechar=${() => setSub(null)} />`}
+    ${sub === 'metas' && html`<${Metas} fechar=${() => setSub(null)} />`}${sub === 'ia' && html`<${Chave} fechar=${() => setSub(null)} />`}${sub === 'lembretes' && html`<${Lembretes} fechar=${() => setSub(null)} />`}${sub === 'leve' && html`<${FolhaLeve} fechar=${() => setSub(null)} />`}${sub === 'backup' && html`<${Backup} fechar=${() => setSub(null)} />`}
   <//>`;
 }
 function Metas({ fechar }) {
@@ -58,6 +56,17 @@ function Metas({ fechar }) {
     <div class="dupla"><${Num} rotulo="Proteína" un="g" valor=${m.prot} mudar=${muda('prot')} /><${Num} rotulo="Carboidrato" un="g" valor=${m.carb} mudar=${muda('carb')} /></div>
     <div class="dupla"><${Num} rotulo="Gordura" un="g" valor=${m.gord} mudar=${muda('gord')} /><${Num} rotulo="Água" un="ml" valor=${m.agua} mudar=${muda('agua')} /></div>
     <p class="nota">Os macros somam ${mil(soma)} kcal.</p><//>`;
+}
+const D7 = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], TODO = [0, 1, 2, 3, 4, 5, 6];
+const PADRAO = { peso: { on: true, hora: '07:00', dias: TODO }, treino: { on: true, hora: '18:00', dias: [0, 1, 2, 3, 4] }, agua: { on: false, hora: '15:00', dias: TODO }, diario: { on: true, hora: '21:00', dias: TODO } };
+const LEMB = [['peso', 'Pesar ao acordar', 'Pesar antes de comer'], ['treino', 'Treino', 'Treino do dia'], ['agua', 'Água', 'Beber água'], ['diario', 'Fechar o diário', 'Lançar o que comi hoje']];
+/** Sem servidor não há notificação: os lembretes viram eventos com alarme no Calendário do iPhone. */
+function Lembretes({ fechar }) {
+  const [l, setL] = useState(() => S.lembretes || PADRAO), [msg, setMsg] = useState(''), muda = (k, x) => setL({ ...l, [k]: { ...l[k], ...x } }), lig = LEMB.filter(([k]) => l[k].on && l[k].dias.length && l[k].hora);
+  const levar = async () => { try { if (await entregar('lembretes-barra.ics', C.calendario(lig.map(([k,, t]) => ({ id: k, titulo: t, hora: l[k].hora, dias: l[k].dias, min: k === 'treino' ? 60 : 10 })), hoje()), 'text/calendar')) { S.lembretes = l; salvar('base'); aviso('Abra o arquivo e toque em adicionar'); } } catch (e) { setMsg(e.message || 'Não consegui criar o arquivo.'); } };
+  return html`<${Folha} titulo="Lembretes" fechar=${fechar} rodape=${html`<button class="bt" disabled=${!lig.length} onClick=${levar}>Criar no Calendário</button>`}><div>${LEMB.map(([k, n]) => html`<div key=${k}><label class="interr"><span>${n}</span>${l[k].on && html`<input type="time" aria-label=${`Hora: ${n}`} value=${l[k].hora} onChange=${(e) => muda(k, { hora: e.target.value })} />`}<input type="checkbox" checked=${l[k].on} aria-label=${n} onChange=${(e) => muda(k, { on: e.target.checked })} /></label>
+      ${k === 'treino' && l[k].on && html`<div class="dias7" style="padding:10px 0">${D7.map((d, i) => html`<button aria-pressed=${l[k].dias.includes(i)} aria-label=${['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'][i]} onClick=${() => muda(k, { dias: l[k].dias.includes(i) ? l[k].dias.filter((x) => x !== i) : [...l[k].dias, i] })}>${d}</button>`)}</div>`}</div>`)}</div>
+    <p class="nota">O app gera um arquivo de calendário com alarme. No iPhone, abra o arquivo e confirme para adicionar todos. Se mudar os horários depois, apague os antigos no Calendário.</p>${msg && html`<p class="erro">${msg}</p>`}<//>`;
 }
 export function Chave({ fechar }) {
   const [c, setC] = useState(S.cfg.chave), [m, setM] = useState(S.cfg.modelo);
@@ -75,9 +84,7 @@ function Backup({ fechar }) {
   const levar = async () => {
     try {
       if (dentro) { await navigator.clipboard.writeText(pronto); return aviso('Backup copiado'); }
-      const f = new File([pronto], `treino-dieta-${hoje()}.json`, { type: 'application/json' });
-      if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      await entregar(`barra-backup-${hoje()}.json`, pronto, 'application/json');
     } catch (e) { if (e.name !== 'AbortError') setMsg('Não consegui exportar. Tente de novo.'); }
   };
   const trazer = async (t) => { try { await importar(t); aviso('Backup importado'); fechar(); } catch (e) { setMsg(e.message); } };

@@ -1,10 +1,10 @@
-import { html, useState, useEffect, useRef, Ic, aviso, mil, n1, reduzFoto } from '../ui.js';
+import { html, useState, useEffect, useRef, Ic, Comida, Demo, aviso, mil, n1, reduzFoto } from '../ui.js';
 import { S, salvar, id } from '../store.js';
 import { ex } from '../dados.js';
 import { perguntar, pronto, aplicar } from '../coach.js';
 import { Chave } from './perfil.js';
 
-const IDEIAS = ['Analise minha semana e me diga uma coisa para mudar', 'Monte uma ficha para mim', 'O que eu como agora para fechar a proteína?', 'Comi 2 ovos, um pão francês e café com leite'];
+const IDEIAS = [['evolucao', 'Analise minha semana e me diga uma coisa para mudar'], ['treino', 'Monte uma ficha para mim'], ['dieta', 'O que eu como agora para fechar a proteína?'], ['agenda', 'Monte um cardápio para a minha semana'], ['caderno', 'Comi 2 ovos, um pão francês e café com leite']];
 
 /** Negrito e listas viram elementos; o resto é texto puro, nunca HTML. */
 function Rico({ t }) {
@@ -13,21 +13,26 @@ function Rico({ t }) {
     for (const l of ls) { const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/); if (m) { if (!ul) out.push(ul = []); ul.push(m[1]); } else { ul = null; out.push(l.replace(/^#+\s*/, '')); } }
     return out.map((o) => (Array.isArray(o) ? html`<ul>${o.map((x) => html`<li>${neg(x)}</li>`)}</ul>` : html`<p>${neg(o)}</p>`)); });
 }
-function Cartao({ c, m }) {
-  const usar = () => { try { aplicar(c); c.feito = 1; salvar('chat'); aviso(c.tipo === 'refeicao' ? `Lançado em ${c.ref}` : c.tipo === 'ficha' ? 'Ficha salva' : 'Metas salvas'); } catch { aviso('Não consegui aplicar'); } };
-  const tot = c.tipo === 'refeicao' && c.itens.reduce((a, i) => ({ k: a.k + i.kcal, p: a.p + i.p }), { k: 0, p: 0 });
-  return html`<div class="cartao"><h3>${c.tipo === 'ficha' ? `${c.nome}${c.alvo ? ' (troca a atual)' : ''}` : c.tipo === 'refeicao' ? `${c.ref}: ${mil(tot.k)} kcal, ${n1(Math.round(tot.p))} g prot` : 'Novas metas'}</h3>
-    <ul>${c.tipo === 'ficha' ? c.itens.map((i) => html`<li><span>${ex(i.ex).nome}</span><b>${i.series} x ${i.min} a ${i.max}</b></li>`) : c.tipo === 'refeicao' ? c.itens.map((i, k) => html`<li key=${i.nome}><span>${i.nome}, ${n1(i.q)} g</span><b>${mil(i.kcal)}</b>${!c.feito && c.itens.length > 1 && html`<button aria-label=${`Tirar ${i.nome}`} onClick=${() => { c.itens.splice(k, 1); salvar('chat'); }}><${Ic} n="x" t="16" /></button>`}</li>`) : [['Calorias', `${mil(c.kcal)} kcal`], ['Proteína', `${c.prot} g`], ['Carboidrato', `${c.carb} g`], ['Gordura', `${c.gord} g`]].map(([a, b]) => html`<li><span>${a}</span><b>${b}</b></li>`)}</ul>
-    ${c.feito ? html`<p class="feito"><${Ic} n="ok" t="18" /> Aplicado</p>` : html`<button class="bt" onClick=${usar}>${c.tipo === 'refeicao' ? 'Lançar no diário' : c.tipo === 'ficha' ? 'Salvar ficha' : 'Usar estas metas'}</button>`}</div>`;
+const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], BOTAO = { refeicao: 'Lançar no diário', ficha: 'Salvar ficha', metas: 'Usar estas metas', cardapio: 'Salvar cardápio', alimento: 'Salvar alimento' };
+const FEITO = { ficha: 'Ficha salva', metas: 'Metas salvas', cardapio: 'Cardápio salvo em Dieta', alimento: 'Alimento salvo' };
+function Cartao({ c }) {
+  const usar = () => { try { aplicar(c); c.feito = 1; salvar('chat'); aviso(FEITO[c.tipo] || `Lançado em ${c.ref}`); } catch { aviso('Não consegui aplicar'); } };
+  const soma = (l) => l.reduce((a, i) => ({ k: a.k + i.kcal, p: a.p + i.p }), { k: 0, p: 0 }), tot = c.tipo === 'refeicao' ? soma(c.itens) : c.tipo === 'cardapio' ? soma(c.refs.flatMap((r) => r.itens)) : null;
+  const comida = (i, k) => html`<li key=${i.nome}><${Comida} nome=${i.nome} t="24" /><span>${i.nome}, ${n1(i.q)} g</span><b>${mil(i.kcal)}</b>${c.tipo === 'refeicao' && !c.feito && c.itens.length > 1 && html`<button aria-label=${`Tirar ${i.nome}`} onClick=${() => { c.itens.splice(k, 1); salvar('chat'); }}><${Ic} n="x" t="16" /></button>`}</li>`;
+  const pares = (l) => l.map(([a, b]) => html`<li><span>${a}</span><b>${b}</b></li>`);
+  return html`<div class="cartao"><div><h3>${c.tipo === 'ficha' ? `${c.nome}${c.alvo ? ' (troca a atual)' : ''}` : c.tipo === 'metas' ? 'Novas metas' : c.tipo === 'alimento' ? c.nome : c.tipo === 'cardapio' ? (c.dias.length === 7 ? 'Cardápio para todos os dias' : `Cardápio: ${c.dias.map((d) => DIAS[d]).join(', ')}`) : c.ref}</h3>${tot && html`<p class="nota">${mil(tot.k)} kcal, ${n1(Math.round(tot.p))} g de proteína</p>`}${c.tipo === 'alimento' && html`<p class="nota">Valores em 100 g</p>`}</div>
+    ${c.tipo === 'cardapio' ? c.refs.map((r) => html`<div><h4>${r.ref}</h4><ul>${r.itens.map(comida)}</ul></div>`) : html`<ul>${c.tipo === 'ficha' ? c.itens.map((i) => html`<li><${Demo} e=${ex(i.ex)} /><span>${ex(i.ex).nome}${i.bi ? html`<br /><small>em bi-set com o próximo</small>` : ''}</span><b>${i.series} x ${i.min} a ${i.max}</b></li>`) : c.tipo === 'refeicao' ? c.itens.map(comida) : pares([['Calorias', `${mil(c.kcal)} kcal`], ['Proteína', `${n1(c.prot)} g`], ['Carboidrato', `${n1(c.carb)} g`], ['Gordura', `${n1(c.gord)} g`]])}</ul>`}
+    ${c.feito ? html`<p class="feito"><${Ic} n="ok" t="18" f />${c.tipo === 'refeicao' ? 'Lançado' : 'Aplicado'}</p>` : html`<button class="bt" onClick=${usar}>${BOTAO[c.tipo]}</button>`}</div>`;
 }
 // A resposta em andamento vive fora da tela: trocar de aba não perde nada.
 const viva = { texto: '', on: false, ctl: null, tick: null };
 
-export function Coach() {
-  const [t, setT] = useState(''), [img, setImg] = useState(null), [erro, setErro] = useState(''), [chave, setChave] = useState(false), [, tick] = useState(0), arq = useRef(), fim = useRef();
+export function Coach({ opt }) {
+  const [t, setT] = useState(opt?.texto || ''), [img, setImg] = useState(null), [erro, setErro] = useState(''), [chave, setChave] = useState(false), [, tick] = useState(0), arq = useRef(), fim = useRef();
   viva.tick = () => tick((n) => n + 1);
   useEffect(() => () => { viva.tick = null; }, []);
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [S.chat.length, viva.on, viva.texto.length >> 6]);
+  useEffect(() => { if (opt?.foto) aviso('Toque na câmera para mandar a foto'); }, []);
   const mandar = async (texto) => {
     texto = texto.trim();
     if (viva.on || (!texto && !img)) return;
@@ -44,7 +49,7 @@ export function Coach() {
     } finally { viva.on = false; viva.texto = ''; salvar('chat'); viva.tick?.(); }
   };
   return html`<main class="coach"><header class="cab"><h1>Coach</h1>${S.chat.length > 0 && !viva.on && html`<button class="link" onClick=${() => { const a = S.chat; S.chat = []; salvar('chat'); aviso('Conversa limpa', () => { S.chat = a; salvar('chat'); }); }}>Limpar</button>`}</header>
-    <div class="conversa">${!S.chat.length && html`<div class="abre"><p>Eu vejo seus treinos, seu diário e seu peso. Pergunte, descreva o que comeu ou mande foto do prato.</p>${IDEIAS.map((i) => html`<button onClick=${() => mandar(i)}>${i}</button>`)}${!pronto() && html`<p class="nota">Para a IA responder, falta ligar a sua chave. <button class="link" onClick=${() => setChave(true)}>Ligar a IA</button></p>`}</div>`}
+    <div class="conversa">${!S.chat.length && html`<div class="abre"><p>Eu vejo seus treinos, seu diário e seu peso. Pergunte, descreva o que comeu ou mande foto do prato.</p><div class="lista">${IDEIAS.map(([ic, i]) => html`<button class="item" onClick=${() => mandar(i)}><${Ic} n=${ic} t="23" /><span>${i}</span><${Ic} n="dir" t="16" /></button>`)}</div>${!pronto() && html`<p class="nota">Para a IA responder, falta ligar a sua chave. <button class="link" onClick=${() => setChave(true)}>Ligar a IA</button></p>`}</div>`}
       ${S.chat.map((m) => html`<div key=${m.id} class=${'msg ' + m.de}>${m.foto && html`<p class="nota">Foto enviada</p>`}<${Rico} t=${m.texto} />${(m.cartoes || []).map((c) => html`<${Cartao} key=${c.id} c=${c} />`)}</div>`)}
       ${viva.on && html`<div class="msg ia" aria-live="polite">${viva.texto ? html`<${Rico} t=${viva.texto} />` : html`<p class="nota pensa">Olhando seus dados</p>`}</div>`}
       ${erro && html`<p class="erro" role="alert">${erro}</p>`}<div ref=${fim} class="fim" /></div>

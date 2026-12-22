@@ -13,18 +13,18 @@ const ABAS = [['hoje', 'Hoje'], ['treino', 'Treino'], ['dieta', 'Dieta'], ['evol
 const TELAS = { hoje: Hoje, treino: Treino, dieta: Dieta, evolucao: Evolucao, coach: Coach };
 
 function App() {
-  const [, tick] = useState(0), [aba, setAba] = useState('hoje'), [perfil, setPerfil] = useState(false);
+  const [, tick] = useState(0), [aba, setAba] = useState('hoje'), [perfil, setPerfil] = useState(false), [opt, setOpt] = useState({});
   useEffect(() => {
     const t = () => tick((n) => n + 1), v = () => !document.hidden && t(); // voltar ao app depois da meia-noite troca o dia
     document.addEventListener('visibilitychange', v);
     const x = ouvir(t); return () => { x(); document.removeEventListener('visibilitychange', v); };
   }, []);
-  const ir = (a) => { setAba(a); scrollTo(0, 0); };
+  const ir = (a, o = {}) => { setAba(a); setOpt(o); scrollTo(0, 0); };
   if (!S.perfil) return html`<${Inicio} /><${Avisos} />`;
   if (aba === 'sessao' && S.ativo) return html`<${Sessao} sair=${() => ir('treino')} /><${Avisos} />`;
   const Tela = TELAS[aba] || Treino, iniciar = (r) => { if (!S.ativo) novoTreino(r); ir('sessao'); };
-  return html`${erroGravar.msg && html`<p class="erro topo-erro" role="alert">${erroGravar.msg}</p>`}<${Tela} key=${aba} ir=${ir} iniciar=${iniciar} abrirPerfil=${() => setPerfil(true)} />
-    <nav class="abas-baixo" aria-label="Telas">${ABAS.map(([k, n]) => html`<button aria-current=${aba === k ? 'page' : null} onClick=${() => ir(k)}><${Ic} n=${k} t="24" />${n}</button>`)}</nav>
+  return html`${erroGravar.msg && html`<p class="erro topo-erro" role="alert">${erroGravar.msg}</p>`}<${Tela} key=${aba} opt=${opt} ir=${ir} iniciar=${iniciar} abrirPerfil=${() => setPerfil(true)} />
+    <nav class="abas-baixo" aria-label="Telas">${ABAS.map(([k, n]) => html`<button aria-current=${aba === k ? 'page' : null} onClick=${() => ir(k)}><${Ic} n=${k} t="25" f=${aba === k} />${n}</button>`)}</nav>
     ${perfil && html`<${Perfil} fechar=${() => setPerfil(false)} />`}<${Avisos} />`;
 }
 

@@ -1,12 +1,12 @@
 import { S } from './store.js';
 import { historico } from './calc.js';
+import { limpa, bonito } from './nomes.js';
 
 let foods = [], lib = [];
 export async function carregarDados() {
   const j = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`Não achei ${u}`); return r.json(); };
   [foods, lib] = await Promise.all([j('data/foods.json'), j('data/exercises.json')]);
 }
-export const limpa = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const todosEx = () => [...S.exercicios, ...lib];
 export const mapaEx = () => Object.fromEntries(todosEx().map((e) => [e.id, e]));
 export const ex = (i) => todosEx().find((e) => e.id === i) || { id: i, nome: 'Exercício removido', musculo: 'outro', sec: [], proprio: 1 };
@@ -26,7 +26,7 @@ function buscar(lista, termo, texto) {
     return { x, nota: nota - t.length / 60 };
   }).filter(Boolean).sort((a, b) => b.nota - a.nota).map((r) => r.x);
 }
-export const buscarAl = (t) => buscar(todosAl(), t, (a) => a.nome).slice(0, 40);
+export const buscarAl = (t) => buscar(todosAl(), t, (a) => (a.proprio ? a.nome : bonito(a.nome))).slice(0, 40);
 export const buscarEx = (t, musculo) => {
   const l = todosEx().filter((e) => !musculo || e.musculo === musculo);
   return t.trim() ? buscar(l, t, (e) => e.nome) : l;

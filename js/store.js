@@ -4,9 +4,11 @@ import { isoDe } from './calc.js';
 export const S = {
   perfil: null, metas: null, rotinas: [], treinos: [], ativo: null, diario: {}, pesos: {}, medidas: [],
   alimentos: [], refeicoes: [], exercicios: [], chat: [],
+  plano: {}, compras: { ok: {}, extras: [] }, descarga: null, lembretes: null,
   cfg: { chave: '', modelo: 'claude-opus-5-6' }, // só neste aparelho: nunca entra no backup
 };
-const BASE = ['perfil', 'metas', 'rotinas', 'pesos', 'medidas', 'alimentos', 'refeicoes', 'exercicios'];
+const BASE = ['perfil', 'metas', 'rotinas', 'pesos', 'medidas', 'alimentos', 'refeicoes', 'exercicios', 'plano', 'compras', 'descarga', 'lembretes'];
+const NOVOS = () => ({ plano: {}, compras: { ok: {}, extras: [] }, descarga: null, lembretes: null });
 export const noClaude = () => typeof window !== 'undefined' && !!window.claude?.use;
 export const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const hoje = () => isoDe(new Date());
@@ -166,6 +168,7 @@ export async function importar(texto) {
   try { o = JSON.parse(texto); } catch { throw new Error('Este arquivo não é um backup do app.'); }
   if (o?.app !== 'treino-dieta' || !o.perfil || !Array.isArray(o.treinos)) throw new Error('Este arquivo não é um backup do app.');
   const antigas = partesDeMes();
+  Object.assign(S, NOVOS()); // backup antigo não tem estas partes
   for (const k of [...BASE, 'treinos', 'diario', 'ativo', 'chat']) if (o[k] !== undefined) S[k] = o[k];
   if (!noClaude()) for (const f of o.fotos || []) {
     const [cab, b64] = f.blob.split(',');
@@ -177,7 +180,7 @@ export async function importar(texto) {
 const partesDeMes = () => [...S.treinos.map((t) => 't:' + t.data.slice(0, 7)), ...Object.keys(S.diario).map((d) => 'd:' + d.slice(0, 7))];
 export async function apagarTudo() {
   const ks = partesDeMes();
-  Object.assign(S, { perfil: null, metas: null, rotinas: [], treinos: [], ativo: null, diario: {}, pesos: {}, medidas: [], alimentos: [], refeicoes: [], exercicios: [], chat: [] });
+  Object.assign(S, { perfil: null, metas: null, rotinas: [], treinos: [], ativo: null, diario: {}, pesos: {}, medidas: [], alimentos: [], refeicoes: [], exercicios: [], chat: [], ...NOVOS() });
   if (!noClaude()) for (const f of await fotos.lista()) await fotos.apagar(f.id);
   salvar('base', 'ativo', 'chat', ...new Set(ks));
 }

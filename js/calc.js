@@ -134,7 +134,11 @@ export function gorduraFita({ sexo, altura }, { cintura, pescoco, quadril }) {
 
 // ---------- Treino ----------
 
-export const feitas = (item) => item.sets.filter((s) => s.ok && s.reps > 0);
+// Tipos de série: sem tipo = normal, A = aquecimento, D = drop-set, F = até a falha.
+/** Séries que valem para carga e volume: aquecimento fica de fora. */
+export const feitas = (item) => item.sets.filter((s) => s.ok && s.reps > 0 && s.t !== 'A');
+/** O drop é continuação da série anterior, então não conta como série nova. */
+export const contaSeries = (item) => feitas(item).filter((s) => s.t !== 'D').length;
 export const forca1rm = (kg, reps) => (reps === 1 ? kg : kg * (1 + Math.min(reps, 15) / 30)); // Epley
 
 /** Melhor marca: 1RM estimado com carga, ou mais repetições quando é só peso do corpo. */
@@ -149,7 +153,7 @@ export function melhorSet(sets) {
 
 export function historico(treinos, ex) {
   const out = [];
-  for (const t of treinos) for (const i of t.itens) {
+  for (const t of treinos) if (!t.leve) for (const i of t.itens) { // semana leve não conta como regressão
     if (i.ex !== ex) continue;
     const sets = feitas(i);
     if (sets.length) out.push({ data: t.data, sets, melhor: melhorSet(sets), volume: sets.reduce((s, x) => s + x.kg * x.reps, 0) });
@@ -184,7 +188,7 @@ export function seriesPorMusculo(treinos, exs, ini, fim) {
   for (const t of treinos) {
     if (t.data < ini || t.data > fim) continue;
     for (const i of t.itens) {
-      const e = exs[i.ex], n = feitas(i).length;
+      const e = exs[i.ex], n = contaSeries(i);
       if (!e || !n) continue;
       m[e.musculo] = (m[e.musculo] || 0) + n;
       for (const s of e.sec || []) m[s] = (m[s] || 0) + n * 0.5;
@@ -209,4 +213,51 @@ export function proximaRotina(rotinas, treinos) {
   const ult = [...treinos].sort((a, b) => b.inicio - a.inicio).find((t) => rotinas.some((r) => r.id === t.rotina));
   if (!ult) return rotinas[0];
   return rotinas[(rotinas.findIndex((r) => r.id === ult.rotina) + 1) % rotinas.length];
+}
+
+/** Cargas de aquecimento: poucas repetições, subindo até perto da carga de trabalho. */
+const AQUECE = { 1: [[0.6, 8]], 2: [[0.5, 10], [0.75, 5]], 3: [[0.4, 10], [0.6, 6], [0.8, 3]] };
+export const aquecimento = (n, k, kg) => { const [f, reps] = (AQUECE[Math.min(3, n)] || AQUECE[1])[Math.min(k, 2)] || [0.8, 3]; return { kg: kg > 0 ? Math.round((kg * f) / 2.5) * 2.5 : kg, reps }; };
+
+/** Vizinhos ligados por `bi` formam um bi-set. Devolve [início, fim] do grupo do item k. */
+export function grupo(itens, k) {
+  let a = k, b = k;
+  while (a > 0 && itens[a - 1].bi) a--;
+  while (b < itens.length - 1 && itens[b].bi) b++;
+  return [a, b];
+}
+/** Minutos previstos: uns 40 s por série mais o descanso. */
+export const duracao = (r) => Math.max(5, Math.round(r.itens.reduce((s, i, k) => s + (i.series + (i.aq || 0) * 0.6) * (40 + (i.bi && r.itens[k + 1] ? 10 : i.desc)), 0) / 300) * 5);
+
+// ---------- Semana leve ----------
+
+export const emLeve = (d, hoje) => !!d && d.inicio <= hoje && hoje <= d.fim;
+/** Semanas cheias seguidas com 2 treinos ou mais, contando para trás a partir da passada. */
+export function semanasPesadas(treinos, hoje) {
+  let n = 0;
+  for (let i = somaDias(inicioSemana(hoje), -7); n < 52; i = somaDias(i, -7)) {
+    const t = treinos.filter((x) => x.data >= i && x.data <= somaDias(i, 6));
+    if (t.length < 2 || t.some((x) => x.leve)) break;
+    n++;
+  }
+  return n;
+}
+export const cargaLeve = (kg) => (kg > 0 ? Math.round((kg * 0.85) / 1.25) * 1.25 : kg);
+export const seriesLeve = (n) => Math.max(1, Math.ceil(n * 0.6));
+
+// ---------- Lembretes ----------
+
+const DIAS_ICS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+/** Arquivo de calendário com eventos repetidos e alarme na hora. itens: [{id, titulo, hora:'07:00', dias:[0..6], min}] */
+export function calendario(itens, hoje) {
+  const l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Barra//Lembretes//PT', 'CALSCALE:GREGORIAN'];
+  for (const i of itens) {
+    if (!i.dias.length) continue;
+    let d = hoje; while (!i.dias.includes((deIso(d).getDay() + 6) % 7)) d = somaDias(d, 1);
+    const q = `${d.replaceAll('-', '')}T${i.hora.replace(':', '')}00`;
+    l.push('BEGIN:VEVENT', `UID:barra-${i.id}@barra`, `DTSTAMP:${hoje.replaceAll('-', '')}T000000Z`, `DTSTART:${q}`, `DURATION:PT${i.min || 10}M`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${[...i.dias].sort().map((x) => DIAS_ICS[x]).join(',')}`, `SUMMARY:${i.titulo.replace(/([,;\\])/g, '\\$1')}`, 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Barra', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+  }
+  return [...l, 'END:VCALENDAR', ''].join('\r\n');
 }
