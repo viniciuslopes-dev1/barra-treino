@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const raiz = new URL('..', import.meta.url).pathname;
 const lista = (d) => readdirSync(raiz + d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? lista(`${d}${e.name}/`) : `${d}${e.name}`));
-const arquivos = ['index.html', 'manifest.webmanifest', ...['css/', 'js/', 'data/', 'vendor/', 'img/'].flatMap(lista)].sort();
+const arquivos = ['index.html', 'manifest.webmanifest', ...['css/', 'js/', 'data/', 'vendor/', 'fonts/', 'img/'].flatMap(lista)].sort();
 const h = createHash('sha256');
 for (const a of arquivos) h.update(a).update(readFileSync(raiz + a));
 const nucleo = arquivos.filter((a) => !a.startsWith('img/ex/')), fotos = arquivos.filter((a) => a.startsWith('img/ex/'));

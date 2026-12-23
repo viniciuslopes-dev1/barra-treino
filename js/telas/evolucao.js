@@ -1,16 +1,17 @@
-import { html, useState, useEffect, useRef, Folha, Num, Segmento, Linha, Colunas, Corpo as Corpo2, Vazio, Ic, aviso, mil, n1, dataCurta, reduzFoto } from '../ui.js';
+import { html, useState, Topo, useEffect, useRef, Folha, Num, Segmento, Linha, Colunas, Corpo as Corpo2, Vazio, Ic, aviso, mil, n1, dataCurta, reduzFoto } from '../ui.js';
 import * as C from '../calc.js';
 import { S, hoje, salvar, fotos, noClaude, id } from '../store.js';
 import { mapaEx, ex, histEx } from '../dados.js';
 import { NOMES } from '../insights.js';
 import { FolhaPeso } from './hoje.js';
+import { Nivel } from './nivel.js';
 
 const PARTES = [['cintura', 'Cintura'], ['pescoco', 'Pescoço'], ['quadril', 'Quadril'], ['peito', 'Peito'], ['braco', 'Braço'], ['coxa', 'Coxa']];
 const Fato = ({ n, v, s }) => html`<div class="fato"><span>${n}</span><b>${v}</b>${s && html`<small>${s}</small>`}</div>`;
 
-export function Evolucao() {
-  const [aba, setAba] = useState('corpo');
-  return html`<main><header class="cab"><h1>Evolução</h1></header><${Segmento} rotulo="Evolução" valor=${aba} mudar=${setAba} ops=${[['corpo', 'Corpo'], ['forca', 'Treino'], ['comida', 'Dieta']]} /><div class="miolo">${aba === 'corpo' ? html`<${Corpo} />` : aba === 'forca' ? html`<${Forca} />` : html`<${Comida} />`}</div></main>`;
+export function Evolucao({ ir, abrirPerfil }) {
+  const [aba, setAba] = useState('nivel');
+  return html`<main><${Topo} titulo="Evolução" ir=${ir} abrirPerfil=${abrirPerfil} baixo=${html`<${Segmento} rotulo="Evolução" valor=${aba} mudar=${setAba} ops=${[['nivel', 'Boneco'], ['corpo', 'Corpo'], ['forca', 'Treino'], ['comida', 'Dieta']]} />`} />${aba === 'nivel' ? html`<${Nivel} ir=${ir} />` : html`<div class="miolo">${aba === 'corpo' ? html`<${Corpo} />` : aba === 'forca' ? html`<${Forca} />` : html`<${Comida} />`}</div>`}</main>`;
 }
 function Corpo() {
   const h = hoje(), [f, setF] = useState(null), t = C.tendencia(S.pesos), r = C.ritmo(S.pesos, h), pv = C.previsao(S.pesos, S.perfil.metaPeso, h), at = C.pesoAtual(S.pesos), ini = t[0], um = S.medidas[S.medidas.length - 1], pm = S.medidas[0], gord = um && C.gorduraFita(S.perfil, um), vis = t.filter((p) => p.data > C.somaDias(h, -120));

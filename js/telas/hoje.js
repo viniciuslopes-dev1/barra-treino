@@ -1,17 +1,20 @@
-import { html, useState, Folha, Num, Opcoes, Macros, Anel, Faisca, Comida, Demo, Ic, aviso, mil, n1, dataLonga } from '../ui.js';
+import { html, useState, Topo, Folha, Num, Opcoes, Macros, Anel, Faisca, Comida, Demo, Ic, aviso, mil, n1, dataLonga } from '../ui.js';
 import * as C from '../calc.js';
 import { S, hoje, salvar, mudaDia } from '../store.js';
 import { mapaEx, ex } from '../dados.js';
 import { insights } from '../insights.js';
 import { REFS } from '../coach.js';
+import { pontosDoDia, foguinho, chama, ATIVO } from '../pontos.js';
+import { Foguinho } from '../foguinho.js';
+import { C as Conta } from '../conta.js';
 import { FolhaLeve } from './treino.js';
 
 const LETRA = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], FIG = { 'Café': 'café', 'Almoço': 'arroz com feijão', 'Lanche': 'maçã', 'Jantar': 'macarrão', 'Ceia': 'chá,' };
 const ICONE = { aviso: 'alerta', ok: 'ok', info: 'info' };
 
-function Semana({ h, ir }) {
+function Semana({ h, ir, fg }) {
   const ini = C.inicioSemana(h), dias = Array.from({ length: 7 }, (_, i) => C.somaDias(ini, i)), tr = new Set(S.treinos.map((t) => t.data));
-  return html`<div class="semana">${dias.map((d, i) => { const k = C.somaItens(S.diario[d]?.itens).kcal / S.metas.kcal; return html`<button key=${d} class=${d === h ? 'hj' : ''} disabled=${d > h} aria-label=${`${dataLonga(d)}: ${mil(k * 100)}% das calorias${tr.has(d) ? ', treinou' : ''}`} onClick=${() => ir('dieta', { data: d })}>${LETRA[i]}<${Anel} k=${k}>${C.deIso(d).getDate()}<//><i>${tr.has(d) && html`<${Ic} n="treino" t="15" f />`}</i></button>`; })}</div>`;
+  return html`<div class="semana">${dias.map((d, i) => { const k = C.somaItens(S.diario[d]?.itens).kcal / S.metas.kcal; return html`<button key=${d} class=${d === h ? 'hj' : ''} disabled=${d > h} aria-label=${`${dataLonga(d)}: ${mil(k * 100)}% das calorias${tr.has(d) ? ', treinou' : ''}`} onClick=${() => ir('dieta', { data: d })}>${LETRA[i]}<${Anel} k=${k}>${C.deIso(d).getDate()}<//><i>${fg.mapa[d] && html`<${Ic} n=${fg.mapa[d]} t="17" f />`}</i></button>`; })}</div>`;
 }
 export function Calorias({ t, m, children }) {
   const resta = Math.round(m.kcal - t.kcal);
@@ -27,10 +30,9 @@ function Proximo({ ir, iniciar, h }) {
 }
 export function Hoje({ ir, abrirPerfil, iniciar }) {
   const h = hoje(), d = S.diario[h] || {}, t = C.somaItens(d.itens), m = S.metas, [folha, setFolha] = useState(null), [todos, setTodos] = useState(false);
-  const lista = insights(S, mapaEx(), h), seq = C.sequencia(S.diario, h), tend = C.tendencia(S.pesos).slice(-30), copos = Math.min(10, Math.round(m.agua / 250)), cheios = Math.round(((d.agua || 0) / m.agua) * copos);
+  const lista = insights(S, mapaEx(), h), fg = foguinho(S, h), pts = pontosDoDia(S, h).total, tend = C.tendencia(S.pesos).slice(-30), copos = Math.min(10, Math.round(m.agua / 250)), cheios = Math.round(((d.agua || 0) / m.agua) * copos);
   const agua = (v) => mudaDia(h, (x) => { x.agua = Math.max(0, (x.agua || 0) + v); }), fecha = () => setFolha(null);
-  return html`<main><header class="cab"><div><h1>Hoje</h1><p>${dataLonga(h)}</p>${seq > 1 && html`<p><b>${seq} dias</b> de diário em seguida</p>`}</div><button class="redondo cinza" aria-label="Perfil e metas" onClick=${abrirPerfil}><${Ic} n="perfil" t="20" f /></button></header>
-    <${Semana} h=${h} ir=${ir} />
+  return html`<main><${Topo} titulo="Hoje" sub=${dataLonga(h)} ir=${ir} abrirPerfil=${abrirPerfil} baixo=${html`<${Semana} h=${h} ir=${ir} fg=${fg} /><button class="faixa" onClick=${() => ir('duelo')}><${Foguinho} cor=${Conta.perfil?.cor || 0} forca=${chama(fg.n)} t="76" adesivo /><span><b>${fg.n}</b>${fg.n === 1 ? 'dia seguido' : 'dias seguidos'}</span><span class="hoje-pts"><b>${pts}</b>${fg.hojeOk ? 'pontos hoje' : `de ${ATIVO} para ${fg.n ? 'manter' : 'acender'}`}</span></button>`} />
     <div class="miolo">
       <${Calorias} t=${t} m=${m}><div class="atalhos">${REFS.slice(0, 4).map((r) => { const k = C.somaItens((d.itens || []).filter((i) => i.ref === r)).kcal; return html`<button key=${r} class=${'toque' + (k ? '' : ' falta')} aria-label=${`Adicionar em ${r}`} onClick=${() => ir('dieta', { add: r })}><${Comida} nome=${FIG[r]} /><span>${r}</span><small>${k ? mil(k) : 'Lançar'}</small></button>`; })}</div><//>
       <${Proximo} ir=${ir} iniciar=${iniciar} h=${h} />

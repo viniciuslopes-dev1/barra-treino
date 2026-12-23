@@ -1,8 +1,10 @@
-import { html, useState, useEffect, useRef, Folha, Num, Texto, Opcoes, Confirma, Ic, Demo, Corpo, aviso, mil, n1, dataCurta, relogio, lerNum, Vazio } from '../ui.js';
+import { html, useState, Topo, useEffect, useRef, Folha, Num, Texto, Opcoes, Confirma, Ic, Demo, Corpo, aviso, mil, n1, dataCurta, relogio, lerNum, Vazio } from '../ui.js';
 import * as C from '../calc.js';
 import { S, hoje, salvar, salvarTreino, apagarTreino, id } from '../store.js';
 import { buscarEx, ex, histEx, mapaEx } from '../dados.js';
 import { NOMES } from '../insights.js';
+import { niveis, subiu } from '../niveis.js';
+import { Subiu } from './nivel.js';
 
 const PADRAO = { series: 3, min: 8, max: 12, desc: 90, inc: 2.5, obs: '' };
 const EQ = { barra: 'barra', halteres: 'halteres', polia: 'polia', maquina: 'máquina', corpo: 'peso do corpo', outro: '' };
@@ -30,7 +32,7 @@ let acabou = null; // treino recém-salvo, para a tela de resumo
 export function Treino({ ir, iniciar, opt }) {
   const [ed, setEd] = useState(opt?.nova ? { nome: '', itens: [] } : null), [ver, setVer] = useState(null), [fim, setFim] = useState(acabou), [leve, setLeve] = useState(false), [tudo, setTudo] = useState(false), h = hoje(); acabou = null;
   const ult = [...S.treinos].reverse().slice(0, tudo ? 60 : 5), sem = S.treinos.filter((t) => t.data >= C.inicioSemana(h)), series = C.seriesPorMusculo(S.treinos, mapaEx(), C.somaDias(h, -6), h), nSer = sem.reduce((s, t) => s + t.itens.reduce((a, i) => a + C.contaSeries(i), 0), 0), em = C.emLeve(S.descarga, h);
-  return html`<main><header class="cab"><h1>Treino</h1><button class="redondo cinza" aria-label="Nova ficha" onClick=${() => setEd({ nome: '', itens: [] })}><${Ic} n="mais" t="20" /></button></header><div class="miolo">
+  return html`<main><${Topo} titulo="Treino" ir=${ir}><button class="redondo" aria-label="Nova ficha" onClick=${() => setEd({ nome: '', itens: [] })}><${Ic} n="mais" t="24" /></button><//><div class="miolo">
     ${S.ativo && html`<section class="cx leve"><div><h2>${S.ativo.nome}</h2><p>Treino em andamento</p></div><button class="bt peq" onClick=${() => ir('sessao')}>Continuar</button></section>`}
     ${S.treinos.length > 0 && html`<section class="cx"><div class="semana-treino"><${Corpo} series=${series} rotulo="Músculos treinados nos últimos 7 dias" /><dl><div><dt>Nesta semana</dt><dd>${sem.length}<small> ${sem.length === 1 ? 'treino' : 'treinos'}</small></dd></div><div><dt>Séries</dt><dd>${nSer}</dd></div><div><dt>Carga levantada</dt><dd>${mil(sem.reduce((s, t) => s + C.volumeTreino(t), 0))}<small> kg</small></dd></div></dl></div>
       <p class="tons"><span><i style="background:var(--mapa1)" />até 4 séries</span><span><i style="background:var(--mapa2)" />5 a 9</span><span><i style="background:var(--mapa3)" />10 ou mais</span></p></section>`}
@@ -43,14 +45,15 @@ export function Treino({ ir, iniciar, opt }) {
     ${S.treinos.length > 0 && html`<section class="cx leve"><${Ic} n="leve" t="26" f /><div><h3>${em ? 'Semana leve em andamento' : S.descarga?.inicio > h ? 'Semana leve marcada' : 'Semana leve'}</h3><p>${em ? `Vai até ${dataCurta(S.descarga.fim)}` : S.descarga?.inicio > h ? `Começa em ${dataCurta(S.descarga.inicio)}` : 'Menos séries e carga para recuperar'}</p></div><button class="bt fraco peq" onClick=${() => setLeve(true)}>${em || S.descarga?.inicio > h ? 'Mudar' : 'Programar'}</button></section>`}
     ${ult.length > 0 && html`<h2>Histórico</h2><section class="lista">${ult.map((t) => { const d = C.deIso(t.data); return html`<button class="item" key=${t.id} onClick=${() => setVer(t)}><span class="dia"><b>${d.getDate()}</b>${d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span><span>${t.nome}<small>${Math.max(1, Math.round((t.fim - t.inicio) / 60000))} min, ${mil(C.volumeTreino(t))} kg${t.leve ? ', leve' : ''}</small></span><${Ic} n="dir" t="16" /></button>`; })}</section>${!tudo && S.treinos.length > 5 && html`<button class="link" onClick=${() => setTudo(true)}>Ver todos</button>`}`}</div>
     ${ed && html`<${Editor} r=${ed} fechar=${() => setEd(null)} />`}${leve && html`<${FolhaLeve} fechar=${() => setLeve(false)} />`}
-    ${fim && html`<${Resumo} t=${fim.t} rec=${fim.rec} fechar=${() => setFim(null)} />`}
+    ${fim && html`<${Resumo} t=${fim.t} rec=${fim.rec} nv=${fim.nv} fechar=${() => setFim(null)} />`}
     ${ver && html`<${Folha} titulo=${ver.nome} fechar=${() => setVer(null)}><p class="nota">${dataCurta(ver.data)}, ${Math.max(1, Math.round((ver.fim - ver.inicio) / 60000))} min, ${mil(C.volumeTreino(ver))} kg</p>${ver.itens.map((i) => html`<div class="montar"><${Demo} e=${ex(i.ex)} /><span>${ex(i.ex).nome}<small>${i.sets.map(nomeSet).join(', ')}</small></span></div>`)}
       <button class="link perigo" onClick=${() => { apagarTreino(ver); setVer(null); aviso('Treino apagado', () => salvarTreino(ver)); }}>Apagar este treino</button><//>`}</main>`;
 }
-function Resumo({ t, rec, fechar }) {
+function Resumo({ t, rec, nv, fechar }) {
   const s = C.seriesPorMusculo([t], mapaEx(), t.data, t.data);
   return html`<${Folha} titulo="Treino salvo" fechar=${fechar} rodape=${html`<button class="bt" onClick=${fechar}>Fechar</button>`}><div class="fim-treino"><${Corpo} series=${s} rotulo="Músculos deste treino" />
     <div class="fatos" style="width:100%"><div class="fato"><span>Tempo</span><b>${Math.max(1, Math.round((t.fim - t.inicio) / 60000))} min</b></div><div class="fato"><span>Séries</span><b>${t.itens.reduce((a, i) => a + C.contaSeries(i), 0)}</b></div><div class="fato"><span>Carga</span><b>${mil(C.volumeTreino(t))} kg</b></div></div>
+    ${nv.l.length > 0 && html`<h3>${nv.l.length === 1 ? 'Um músculo subiu de nível' : `${nv.l.length} músculos subiram de nível`}</h3><${Subiu} l=${nv.l} m=${nv.m} />`}
     ${rec.length > 0 && html`<ul>${rec.map((r) => html`<li><${Ic} n="trofeu" t="20" f /><span>Recorde em ${r.nome}</span><b>${r.txt}</b></li>`)}</ul>`}</div><//>`;
 }
 export function FolhaLeve({ fechar }) {
@@ -155,7 +158,7 @@ export function Sessao({ sair }) {
     }
     grava();
   };
-  const terminar = () => { const t = { id: a.id, rotina: a.rotina, nome: a.nome, data: a.data, inicio: a.inicio, fim: Date.now(), ...(a.leve ? { leve: 1 } : {}), itens: a.itens.map(({ ex: e, sets }) => ({ ex: e, sets: sets.filter((s) => s.ok && s.reps > 0) })).filter((i) => i.sets.length) }; if (t.itens.length) { salvarTreino(t); acabou = { t, rec: a.rec || [] }; } S.ativo = null; salvar('ativo'); sair(); if (!t.itens.length) aviso('Treino descartado'); };
+  const terminar = () => { const t = { id: a.id, rotina: a.rotina, nome: a.nome, data: a.data, inicio: a.inicio, fim: Date.now(), ...(a.leve ? { leve: 1 } : {}), itens: a.itens.map(({ ex: e, sets }) => ({ ex: e, sets: sets.filter((s) => s.ok && s.reps > 0) })).filter((i) => i.sets.length) }; if (t.itens.length) { const antes = niveis(S, mapaEx()); salvarTreino(t); const agora = niveis(S, mapaEx()); acabou = { t, rec: a.rec || [], nv: { l: subiu(antes, agora), m: agora.musculos } }; } S.ativo = null; salvar('ativo'); sair(); if (!t.itens.length) aviso('Treino descartado'); };
   const bloco = (i, k) => { const e = ex(i.ex), h = histEx(i.ex), u = h[h.length - 1], sug = sugere(i, h, a.leve); let n = 0, v = 0; return html`<section class="exec" id=${`ex-${k}`} key=${i.ex + k}>
       <header><button class="nu" aria-label=${`Ver ${e.nome}`} onClick=${() => setF({ ver: i })}><${Demo} e=${e} /></button><div><h2>${e.nome}</h2><p>${i.min === i.max ? i.min : `${i.min} a ${i.max}`} reps${i.desc ? `, ${relogio(i.desc)} de descanso` : ''}</p></div><button class="redondo" aria-label=${`Opções de ${e.nome}`} onClick=${() => setF({ ver: i })}><${Ic} n="pontos" /></button></header>
       ${sug && html`<p class=${'sug' + (sug.sobe ? ' sobe' : '')}>${sug.sobe && html`<${Ic} n="sobe" t="17" />`}${sug.texto}</p>`}${i.obs && html`<p class="nota">${i.obs}</p>`}

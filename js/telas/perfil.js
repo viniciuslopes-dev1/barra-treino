@@ -3,6 +3,9 @@ import * as C from '../calc.js';
 import { S, salvar, hoje, noClaude, exportar, importar, apagarTudo } from '../store.js';
 import { MODELOS } from '../coach.js';
 import { FolhaLeve } from './treino.js';
+import { Foguinho } from '../foguinho.js';
+import { FolhaConta } from './conta.js';
+import { C as Placar } from '../conta.js';
 
 const ATIV = [[1.35, 'Quase parado', 'Sentado o dia todo, poucos passos'], [1.5, 'Leve', 'Treino 3 a 4 vezes, 6 a 8 mil passos'], [1.65, 'Ativo', 'Treino 5 vezes ou trabalho em pé'], [1.8, 'Muito ativo', 'Trabalho físico e treino']];
 const RITMOS = [[0.25, 'Bem leve', '0,25% do peso por semana'], [0.5, 'Tranquilo', '0,5% do peso por semana'], [0.75, 'Firme', '0,75% do peso por semana'], [1, 'No limite', '1% do peso por semana']];
@@ -22,14 +25,14 @@ function Campos({ p, muda, peso, setPeso }) {
 const Conta = ({ m }) => html`<div class="cx resumo-meta"><p><b>${mil(m.kcal)} kcal</b> por dia<br /><span class="nota">Você gasta perto de ${mil(m.gasto)}.</span></p><div class="fatos"><div class="fato"><span>Proteína</span><b>${m.prot} g</b></div><div class="fato"><span>Carbo</span><b>${m.carb} g</b></div><div class="fato"><span>Gordura</span><b>${m.gord} g</b></div></div>${m.noPiso && html`<p class="nota">Parei no mínimo seguro. A perda vai ser mais lenta que o ritmo escolhido.</p>`}</div>`;
 
 export function Inicio() {
-  const [p, setP] = useState({ sexo: '', atividade: 1.5, ritmo: 0.75 }), [peso, setPeso] = useState(null), [msg, setMsg] = useState('');
+  const [p, setP] = useState({ sexo: '', atividade: 1.5, ritmo: 0.75 }), [peso, setPeso] = useState(null), [msg, setMsg] = useState(''), [entra, setEntra] = useState(false);
   const arq = useRef(), ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso);
   const comecar = () => { S.perfil = p; S.metas = m; S.pesos[hoje()] = peso; salvar('base'); scrollTo(0, 0); };
-  return html`<main class="inicio"><div class="capa"><img src="img/icone-180.png" alt="" /><h1>Vamos calcular suas metas</h1><p>Com seis respostas o app estima quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
+  return html`<main class="inicio"><div class="capa"><${Foguinho} forca="3" t="110" adesivo /><h1>Vamos calcular suas metas</h1><p>Com seis respostas o app estima quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
     <div class="miolo"><${Campos} p=${p} muda=${(x) => setP({ ...p, ...x })} peso=${peso} setPeso=${setPeso} />
     ${m && html`<${Conta} m=${m} />`}
     <button class="bt" disabled=${!ok} onClick=${comecar}>Começar</button>
-    <button class="link" onClick=${() => arq.current.click()}>Já tenho um backup</button>
+    <div class="trocas">${!noClaude() && html`<button class="link" onClick=${() => setEntra(true)}>Entrar na minha conta</button>`}<button class="link" onClick=${() => arq.current.click()}>Já tenho um backup</button></div>${entra && html`<${FolhaConta} modo="entrar" fechar=${() => setEntra(false)} />`}
     <input ref=${arq} type="file" accept=".json,application/json" hidden onChange=${async (e) => { try { await importar(await e.target.files[0].text()); } catch (x) { setMsg(x.message); } }} />
     ${msg && html`<p class="erro" role="alert">${msg}</p>`}
     <p class="nota">Isto não substitui médico ou nutricionista. Se você tem alguma doença, usa remédio contínuo ou está grávida, fale com um antes de fazer déficit.</p></div></main>`;
@@ -41,11 +44,11 @@ export function Perfil({ fechar }) {
   const ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso, usaReal ? real : null);
   const recalcular = () => { S.perfil = p; S.metas = m; salvar('base'); aviso('Metas atualizadas'); fechar(); };
   return html`<${Folha} titulo="Perfil e metas" fechar=${fechar}>
-    <div class="linhas">${[['metas', 'alvo', 'Metas', `${mil(S.metas.kcal)} kcal, ${S.metas.prot} g prot`], ['ia', 'coach', 'IA', noClaude() ? 'Pelo Claude' : S.cfg.chave ? 'Ligada' : 'Desligada'], ['lembretes', 'sino', 'Lembretes', S.lembretes ? `${Object.values(S.lembretes).filter((x) => x.on).length} ligados` : 'Nenhum'], ['leve', 'leve', 'Semana leve', S.descarga?.fim >= hoje() ? 'Marcada' : 'Programar'], ['backup', 'nuvem', 'Backup', '']].map(([k, ic, n, v]) => html`<button onClick=${() => setSub(k)}><${Ic} n=${ic} t="22" f /><span>${n}</span><b>${v}</b><${Ic} n="dir" t="16" /></button>`)}</div>
+    <div class="linhas">${[['conta', 'perfil', 'Conta', noClaude() ? 'No app instalado' : Placar.perfil?.nome || 'Entrar ou criar'], ['metas', 'alvo', 'Metas', `${mil(S.metas.kcal)} kcal, ${S.metas.prot} g prot`], ['ia', 'coach', 'IA', noClaude() ? 'Pelo Claude' : S.cfg.chave ? 'Ligada' : 'Desligada'], ['lembretes', 'sino', 'Lembretes', S.lembretes ? `${Object.values(S.lembretes).filter((x) => x.on).length} ligados` : 'Nenhum'], ['leve', 'leve', 'Semana leve', S.descarga?.fim >= hoje() ? 'Marcada' : 'Programar'], ['backup', 'nuvem', 'Backup', '']].map(([k, ic, n, v]) => html`<button onClick=${() => setSub(k)}><${Ic} n=${ic} t="22" f /><span>${n}</span><b>${v}</b><${Ic} n="dir" t="16" /></button>`)}</div>
     <section class="bloco"><h3>Recalcular pelo seu perfil</h3><${Campos} p=${p} muda=${(x) => setP({ ...p, ...x })} peso=${peso} />
     ${real && html`<${Opcoes} coluna rotulo="Qual gasto usar" valor=${usaReal} mudar=${setReal} ops=${[[true, `Medido: ${mil(real)} kcal`, 'Calculado do que você comeu e do seu peso'], [false, 'Fórmula', 'Estimativa por peso, altura e idade']]} />`}
     ${m && html`<${Conta} m=${m} />`}<button class="bt" disabled=${!ok} onClick=${recalcular}>Usar estas metas</button></section>
-    ${sub === 'metas' && html`<${Metas} fechar=${() => setSub(null)} />`}${sub === 'ia' && html`<${Chave} fechar=${() => setSub(null)} />`}${sub === 'lembretes' && html`<${Lembretes} fechar=${() => setSub(null)} />`}${sub === 'leve' && html`<${FolhaLeve} fechar=${() => setSub(null)} />`}${sub === 'backup' && html`<${Backup} fechar=${() => setSub(null)} />`}
+    ${sub === 'conta' && html`<${FolhaConta} fechar=${() => setSub(null)} />`}${sub === 'metas' && html`<${Metas} fechar=${() => setSub(null)} />`}${sub === 'ia' && html`<${Chave} fechar=${() => setSub(null)} />`}${sub === 'lembretes' && html`<${Lembretes} fechar=${() => setSub(null)} />`}${sub === 'leve' && html`<${FolhaLeve} fechar=${() => setSub(null)} />`}${sub === 'backup' && html`<${Backup} fechar=${() => setSub(null)} />`}
   <//>`;
 }
 function Metas({ fechar }) {

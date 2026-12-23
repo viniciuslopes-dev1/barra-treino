@@ -6,14 +6,21 @@ import { Hoje } from './telas/hoje.js';
 import { Treino, Sessao, novoTreino } from './telas/treino.js';
 import { Dieta } from './telas/dieta.js';
 import { Evolucao } from './telas/evolucao.js';
+import { Duelo } from './telas/duelo.js';
+import { iniciar as abrirConta } from './conta.js';
 import { Coach } from './telas/coach.js';
 import { Inicio, Perfil } from './telas/perfil.js';
 
-const ABAS = [['hoje', 'Hoje'], ['treino', 'Treino'], ['dieta', 'Dieta'], ['evolucao', 'Evolução'], ['coach', 'Coach']];
-const TELAS = { hoje: Hoje, treino: Treino, dieta: Dieta, evolucao: Evolucao, coach: Coach };
+const ABAS = [['hoje', 'Hoje'], ['treino', 'Treino'], ['dieta', 'Dieta'], ['duelo', 'Duelo'], ['evolucao', 'Evolução']];
+const TELAS = { hoje: Hoje, treino: Treino, dieta: Dieta, duelo: Duelo, evolucao: Evolucao, coach: Coach };
+
+// Link de convite: ?turma=CODIGO. Fica guardado até a pessoa entrar na turma.
+const deLink = noClaude() ? null : new URLSearchParams(location.search).get('turma')?.replace(/\W/g, '').slice(0, 12).toUpperCase();
+if (deLink) { localStorage.setItem('barra-convite', deLink); history.replaceState(null, '', location.pathname); }
+const convite = noClaude() ? null : localStorage.getItem('barra-convite');
 
 function App() {
-  const [, tick] = useState(0), [aba, setAba] = useState('hoje'), [perfil, setPerfil] = useState(false), [opt, setOpt] = useState({});
+  const [, tick] = useState(0), [aba, setAba] = useState(convite ? 'duelo' : 'hoje'), [perfil, setPerfil] = useState(false), [opt, setOpt] = useState(convite ? { convite } : {});
   useEffect(() => {
     const t = () => tick((n) => n + 1), v = () => !document.hidden && t(); // voltar ao app depois da meia-noite troca o dia
     document.addEventListener('visibilitychange', v);
@@ -34,6 +41,7 @@ async function abrir() {
     await Promise.all([carregar(), carregarDados()]);
     raiz.textContent = '';
     render(html`<${App} />`, raiz);
+    abrirConta();
   } catch (e) {
     raiz.innerHTML = '<main class="inicio"><div class="miolo"><h1>Não consegui abrir seus dados</h1><p class="motivo"></p><button class="bt">Tentar de novo</button></div></main>';
     raiz.querySelector('.motivo').textContent = `${e?.message || 'Erro desconhecido'}. Nada foi apagado.`;

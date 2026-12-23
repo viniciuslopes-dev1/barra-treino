@@ -157,10 +157,10 @@ export function apagarTreino(t) { S.treinos = S.treinos.filter((x) => x.id !== t
 // ---------- Backup ----------
 
 const paraTexto = (b) => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => erro(r.error); r.readAsDataURL(b); });
-export async function exportar() {
+export async function exportar({ fotos: comFotos = true } = {}) {
   const o = { app: 'treino-dieta', versao: 1, quando: new Date().toISOString() };
   for (const k of [...BASE, 'treinos', 'diario', 'ativo', 'chat']) o[k] = S[k];
-  if (!noClaude()) o.fotos = await Promise.all((await fotos.lista()).map(async (f) => ({ ...f, blob: await paraTexto(f.blob) })));
+  if (!noClaude() && comFotos) o.fotos = await Promise.all((await fotos.lista()).map(async (f) => ({ ...f, blob: await paraTexto(f.blob) })));
   return JSON.stringify(o);
 }
 export async function importar(texto) {

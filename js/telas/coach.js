@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef, Ic, Comida, Demo, aviso, mil, n1, reduzFoto } from '../ui.js';
+import { html, Topo, useState, useEffect, useRef, Ic, Comida, Demo, aviso, mil, n1, reduzFoto } from '../ui.js';
 import { S, salvar, id } from '../store.js';
 import { ex } from '../dados.js';
 import { perguntar, pronto, aplicar } from '../coach.js';
@@ -48,7 +48,7 @@ export function Coach({ opt }) {
       else { setErro(e?.message || 'A IA não respondeu. Tente de novo.'); const u = S.chat.pop(); setT(u.texto); if (foto) setImg({ blob: foto, url: URL.createObjectURL(foto) }); }
     } finally { viva.on = false; viva.texto = ''; salvar('chat'); viva.tick?.(); }
   };
-  return html`<main class="coach"><header class="cab"><h1>Coach</h1>${S.chat.length > 0 && !viva.on && html`<button class="link" onClick=${() => { const a = S.chat; S.chat = []; salvar('chat'); aviso('Conversa limpa', () => { S.chat = a; salvar('chat'); }); }}>Limpar</button>`}</header>
+  return html`<main class="coach"><${Topo} titulo="Coach">${S.chat.length > 0 && !viva.on && html`<button class="link" onClick=${() => { const a = S.chat; S.chat = []; salvar('chat'); aviso('Conversa limpa', () => { S.chat = a; salvar('chat'); }); }}>Limpar</button>`}<//>
     <div class="conversa">${!S.chat.length && html`<div class="abre"><p>Eu vejo seus treinos, seu diário e seu peso. Pergunte, descreva o que comeu ou mande foto do prato.</p><div class="lista">${IDEIAS.map(([ic, i]) => html`<button class="item" onClick=${() => mandar(i)}><${Ic} n=${ic} t="23" /><span>${i}</span><${Ic} n="dir" t="16" /></button>`)}</div>${!pronto() && html`<p class="nota">Para a IA responder, falta ligar a sua chave. <button class="link" onClick=${() => setChave(true)}>Ligar a IA</button></p>`}</div>`}
       ${S.chat.map((m) => html`<div key=${m.id} class=${'msg ' + m.de}>${m.foto && html`<p class="nota">Foto enviada</p>`}<${Rico} t=${m.texto} />${(m.cartoes || []).map((c) => html`<${Cartao} key=${c.id} c=${c} />`)}</div>`)}
       ${viva.on && html`<div class="msg ia" aria-live="polite">${viva.texto ? html`<${Rico} t=${viva.texto} />` : html`<p class="nota pensa">Olhando seus dados</p>`}</div>`}

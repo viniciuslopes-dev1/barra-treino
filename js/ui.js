@@ -1,6 +1,8 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { deIso, isoDe, n1 } from './calc.js';
-import { TRACOS, CHEIOS, COMIDA, CORPO } from './arte.js';
+import { TRACOS, CHEIOS, COMIDA } from './arte.js';
+import { BONECO } from './boneco.js';
+import { S } from './store.js';
 import { figura } from './nomes.js';
 export { html, useState, useEffect, useRef };
 export { n1 };
@@ -56,11 +58,23 @@ export function Avisos() {
   return html`<div class="toast-area" popover="manual" role="status" ref=${r}>${a && html`<div class="toast" key=${a.k}><span>${a.texto}</span>${a.desfazer && html`<button onClick=${() => { a.desfazer(); setA(null); }}>Desfazer</button>`}</div>`}</div>`;
 }
 
-// ---------- Mapa muscular ----------
+// ---------- Boneco ----------
 
-const PARTE = { chest: 'peito', 'upper-back': 'costas', 'front-deltoids': 'ombros', 'back-deltoids': 'ombros', trapezius: 'trapezio', biceps: 'biceps', forearm: 'antebraco', triceps: 'triceps', quadriceps: 'quadriceps', hamstring: 'posterior', gluteal: 'gluteos', adductor: 'adutores', calves: 'panturrilha', 'left-soleus': 'panturrilha', 'right-soleus': 'panturrilha', 'lower-back': 'lombar', abs: 'abdomen', obliques: 'abdomen' };
-/** series: {musculo: n}. Três tons: pouco (até 4), médio (até 10) e bastante. */
-export const Corpo = ({ series, rotulo }) => html`<div class="corpo" role="img" aria-label=${rotulo}>${['frente', 'costas'].map((l) => html`<svg key=${l} viewBox="0 0 100 200">${CORPO[l].map(([m, pts], i) => { const v = series[PARTE[m]] || 0; return html`<polygon key=${i} points=${pts} class=${v ? (v < 4 ? 'n1' : v < 10 ? 'n2' : 'n3') : ''} />`; })}</svg>`)}</div>`;
+const PX = 25.4 / 96, [BX, BY, BW, BH] = [44, 8, 273, 528];
+/** Corpo desenhado, com cada músculo pintado por cima. cor(musculo) devolve a cor ou nada; toca(musculo) deixa o músculo clicável. */
+export function Boneco({ vista = 'frente', cor, sel, toca, rotulo }) {
+  const g = S.perfil?.sexo === 'F' ? 'f' : 'm', v = vista === 'frente' ? 'f' : 'b';
+  return html`<svg class="boneco" viewBox=${`${BX} ${BY} ${BW} ${BH}`} role="img" aria-label=${rotulo}><image href=${`img/boneco-${g}${v}.webp`} width="361.16" height="541.87" />
+    ${BONECO[g + v].map(([m, x, y, d], i) => { const c = cor(m); return html`<path key=${i} d=${d} transform=${x || y ? `translate(${x} ${y})` : null} fill=${c || '#fff'} class=${(c ? 'pint' : 'cru') + (sel === m ? ' sel' : '')} onClick=${toca && (() => toca(m))} />`; })}
+    ${v === 'f' ? html`<path class="faixa-cab" d=${FAIXA_F[g]} />` : html`<path class="faixa-cab" d=${FAIXA_B[g]} />`}</svg>`;
+}
+const FAIXA_F = { m: 'M157 40Q181 47 205 40V49Q181 56 157 49Z', f: 'M157 52Q181 59 205 52V61Q181 68 157 61Z' };
+const FAIXA_B = FAIXA_F;
+/** Frente e costas lado a lado, em três tons de amarelo pelo número de séries. */
+export const Corpo = ({ series, rotulo }) => { const cor = (m) => { const v = series[m] || 0; return v ? `var(--mapa${v < 4 ? 1 : v < 10 ? 2 : 3})` : null; }; return html`<div class="corpo" role="img" aria-label=${rotulo}><${Boneco} cor=${cor} /><${Boneco} vista="costas" cor=${cor} /></div>`; };
+
+/** Parede pintada do alto de cada aba. */
+export const Topo = ({ titulo, sub, children, cor = '', baixo, ir, abrirPerfil }) => html`<header class=${`muro ${cor}`}><div class="muro-linha"><div><h1>${titulo}</h1>${sub && html`<p>${sub}</p>`}</div><div class="muro-lado">${children}${ir && html`<button class="redondo" aria-label="Coach de IA" onClick=${() => ir('coach')}><${Ic} n="coach" t="24" f /></button>`}${abrirPerfil && html`<button class="redondo" aria-label="Perfil e metas" onClick=${abrirPerfil}><${Ic} n="perfil" t="22" f /></button>`}</div></div>${baixo}</header>`;
 
 /** Anel pequeno de progresso; k de 0 a 1. */
 export const Anel = ({ k, t = 34, children }) => html`<span class="anel" style=${`width:${t}px;height:${t}px`}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" /><circle class="v" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray=${`${Math.min(100, Math.max(0, k * 100))} 100`} /></svg>${children}</span>`;
