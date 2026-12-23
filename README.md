@@ -23,7 +23,7 @@ App web instalável (PWA) para montar ficha, registrar treino, controlar dieta e
 
 ## Identidade
 
-Letreiro pintado de academia de bairro: parede amarela `#FFC60A`, tinta `#16181A`, faixa vermelha `#D8231F`, títulos e números em Sansita Black Italic. O mascote é o Foguinho (`js/foguinho.js`). As medalhas são anilhas (`js/placa.js`).
+Placa de academia: parede amarela `#FFC60A`, tinta `#16181A`, faixa vermelha `#D8231F`, títulos e números em Barlow Condensed Bold. O mascote é o Foguinho (`js/foguinho.js`). As medalhas são anilhas (`js/placa.js`).
 
 ## O que a turma vê
 
@@ -38,6 +38,6 @@ Depois de mudar qualquer arquivo, rode `node tools/build-sw.mjs`. Ele atualiza a
 - [Preact](https://github.com/preactjs/preact) e [htm](https://github.com/developit/htm), [SDK da Anthropic](https://github.com/anthropics/anthropic-sdk-typescript).
 - Ícones: [Phosphor](https://github.com/phosphor-icons/core) (MIT). Comidas: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT, Microsoft).
 - Desenho do corpo: js-rich-body-highlighter (MIT, licença em `vendor/LICENCAS.md`), com cores e ajustes próprios.
-- Letra: [Sansita](https://github.com/Omnibus-Type/Sansita), Omnibus-Type (SIL OFL 1.1).
+- Letra: [Barlow Condensed](https://github.com/jpt/barlow), The Barlow Project Authors (SIL OFL 1.1).
 - [supabase-js](https://github.com/supabase/supabase-js) (MIT).
 - Leitura de código: [ZXing](https://github.com/zxing-js/library) (Apache-2.0). Produtos: [Open Food Facts](https://world.openfoodfacts.org) (ODbL).
