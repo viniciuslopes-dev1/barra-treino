@@ -1,7 +1,7 @@
 import { html, useState, useRef, useEffect, Folha, Num, Texto, Opcoes, Confirma, aviso, Ic, mil, entregar } from '../ui.js';
 import * as C from '../calc.js';
 import { S, salvar, hoje, noClaude, exportar, importar, apagarTudo } from '../store.js';
-import { MODELOS } from '../coach.js';
+import { MODELOS, testarChave } from '../coach.js';
 import { FolhaLeve } from './treino.js';
 import { Foguinho } from '../foguinho.js';
 import { Simbolo } from '../barra.js';
@@ -73,11 +73,19 @@ function Lembretes({ fechar }) {
     <p class="nota">O app gera um arquivo de calendário com alarme. No iPhone, abra o arquivo e confirme para adicionar todos. Se mudar os horários depois, apague os antigos no Calendário.</p>${msg && html`<p class="erro">${msg}</p>`}<//>`;
 }
 export function Chave({ fechar }) {
-  const [c, setC] = useState(S.cfg.chave), [m, setM] = useState(S.cfg.modelo);
+  const [c, setC] = useState(S.cfg.chave), [m, setM] = useState(MODELOS.some(([v]) => v === S.cfg.modelo) ? S.cfg.modelo : MODELOS[0][0]), [msg, setMsg] = useState(''), [indo, setIndo] = useState(false);
   if (noClaude()) return html`<${Folha} titulo="IA" fechar=${fechar}><p>Aqui a IA usa a sua conta do Claude. Não precisa de chave.</p><//>`;
-  return html`<${Folha} titulo="Ligar a IA" fechar=${fechar} rodape=${html`<button class="bt" onClick=${() => { S.cfg.chave = c.trim(); S.cfg.modelo = m; salvar('cfg'); aviso(c.trim() ? 'IA ligada' : 'Chave removida'); fechar(); }}>Salvar</button>`}>
+  const guardar = async () => {
+    const k = c.replace(/\s/g, ''); let nota = k ? 'IA ligada' : 'Chave removida';
+    if (k) {
+      setMsg(''); setIndo(true);
+      try { await testarChave(k, m); } catch (e) { if (e.recusada) { setIndo(false); return setMsg(e.message.replace(' Confira em Perfil.', ' Copie de novo e confira se ela está ativa.').replace(' em Perfil', ' abaixo')); } nota = 'Chave salva, mas não consegui conferir agora'; }
+    }
+    S.cfg.chave = k; S.cfg.modelo = m; salvar('cfg'); aviso(nota); fechar();
+  };
+  return html`<${Folha} titulo="Ligar a IA" fechar=${fechar} rodape=${html`<button class="bt" disabled=${indo} onClick=${guardar}>${indo ? 'Conferindo a chave' : 'Salvar'}</button>`}>
     <ol class="passos"><li>Entre em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> e crie uma conta de API.</li><li>Coloque crédito e defina um limite de gasto mensal.</li><li>Crie uma chave só para este app e cole aqui.</li></ol>
-    <${Texto} id="chave" rotulo="Chave da API" tipo="password" ph="sk-ant-..." valor=${c} mudar=${setC} />
+    <${Texto} id="chave" rotulo="Chave da API" tipo="password" ph="sk-ant-..." valor=${c} mudar=${setC} />${msg && html`<p class="erro" role="alert">${msg}</p>`}
     <${Opcoes} coluna rotulo="Modelo" valor=${m} mudar=${setM} ops=${MODELOS.map(([v, n]) => [v, n])} />
     <p class="nota">A chave fica só neste aparelho e não entra no backup. Quando você usa a IA, sua pergunta e um resumo dos seus dados vão para a Anthropic. O uso da API é cobrado à parte da assinatura do Claude.</p><//>`;
 }

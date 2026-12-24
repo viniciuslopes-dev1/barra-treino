@@ -1,5 +1,5 @@
 import { html, Topo, useState, useEffect, useRef, Ic, Comida, Demo, aviso, mil, n1, reduzFoto } from '../ui.js';
-import { S, salvar, id } from '../store.js';
+import { S, salvar, id, hoje } from '../store.js';
 import { ex } from '../dados.js';
 import { perguntar, pronto, aplicar } from '../coach.js';
 import { Chave } from './perfil.js';
@@ -20,17 +20,20 @@ function Cartao({ c }) {
   const soma = (l) => l.reduce((a, i) => ({ k: a.k + i.kcal, p: a.p + i.p }), { k: 0, p: 0 }), tot = c.tipo === 'refeicao' ? soma(c.itens) : c.tipo === 'cardapio' ? soma(c.refs.flatMap((r) => r.itens)) : null;
   const comida = (i, k) => html`<li key=${i.nome}><${Comida} nome=${i.nome} t="24" /><span>${i.nome}, ${n1(i.q)} g</span><b>${mil(i.kcal)}</b>${c.tipo === 'refeicao' && !c.feito && c.itens.length > 1 && html`<button aria-label=${`Tirar ${i.nome}`} onClick=${() => { c.itens.splice(k, 1); salvar('chat'); }}><${Ic} n="x" t="16" /></button>`}</li>`;
   const pares = (l) => l.map(([a, b]) => html`<li><span>${a}</span><b>${b}</b></li>`);
-  return html`<div class="cartao"><div><h3>${c.tipo === 'ficha' ? `${c.nome}${c.alvo ? ' (troca a atual)' : ''}` : c.tipo === 'metas' ? 'Novas metas' : c.tipo === 'alimento' ? c.nome : c.tipo === 'cardapio' ? (c.dias.length === 7 ? 'Cardápio para todos os dias' : `Cardápio: ${c.dias.map((d) => DIAS[d]).join(', ')}`) : c.ref}</h3>${tot && html`<p class="nota">${mil(tot.k)} kcal, ${n1(Math.round(tot.p))} g de proteína</p>`}${c.tipo === 'alimento' && html`<p class="nota">Valores em 100 g</p>`}</div>
+  return html`<div class="cartao"><div><h3>${c.tipo === 'ficha' ? `${c.nome}${c.alvo ? ' (troca a atual)' : ''}` : c.tipo === 'metas' ? 'Novas metas' : c.tipo === 'alimento' ? c.nome : c.tipo === 'cardapio' ? (c.dias.length === 7 ? 'Cardápio para todos os dias' : `Cardápio: ${c.dias.map((d) => DIAS[d]).join(', ')}`) : `${c.ref}${c.dia && c.dia !== hoje() ? `, dia ${c.dia.slice(8)}/${c.dia.slice(5, 7)}` : ''}`}</h3>${tot && html`<p class="nota">${mil(tot.k)} kcal, ${n1(Math.round(tot.p))} g de proteína</p>`}${c.tipo === 'alimento' && html`<p class="nota">Valores em 100 g</p>`}</div>
     ${c.tipo === 'cardapio' ? c.refs.map((r) => html`<div><h4>${r.ref}</h4><ul>${r.itens.map(comida)}</ul></div>`) : html`<ul>${c.tipo === 'ficha' ? c.itens.map((i) => html`<li><${Demo} e=${ex(i.ex)} /><span>${ex(i.ex).nome}${i.bi ? html`<br /><small>em bi-set com o próximo</small>` : ''}</span><b>${i.series} x ${i.min} a ${i.max}</b></li>`) : c.tipo === 'refeicao' ? c.itens.map(comida) : pares([['Calorias', `${mil(c.kcal)} kcal`], ['Proteína', `${n1(c.prot)} g`], ['Carboidrato', `${n1(c.carb)} g`], ['Gordura', `${n1(c.gord)} g`]])}</ul>`}
     ${c.feito ? html`<p class="feito"><${Ic} n="ok" t="18" f />${c.tipo === 'refeicao' ? 'Lançado' : 'Aplicado'}</p>` : html`<button class="bt" onClick=${usar}>${BOTAO[c.tipo]}</button>`}</div>`;
 }
 // A resposta em andamento vive fora da tela: trocar de aba não perde nada.
-const viva = { texto: '', on: false, ctl: null, tick: null };
+const viva = { texto: '', on: false, ctl: null, tick: null, pega: null, volta: null };
 
 export function Coach({ opt }) {
   const [t, setT] = useState(opt?.texto || ''), [img, setImg] = useState(null), [erro, setErro] = useState(''), [chave, setChave] = useState(false), [, tick] = useState(0), arq = useRef(), fim = useRef();
   viva.tick = () => tick((n) => n + 1);
-  useEffect(() => () => { viva.tick = null; }, []);
+  // Se a resposta falhou com a tela fechada, a mensagem e o erro esperam aqui.
+  const pega = () => { const v = viva.volta; if (!v) return; viva.volta = null; setErro(v.erro); if (v.texto) setT(v.texto); if (v.foto) setImg({ blob: v.foto, url: URL.createObjectURL(v.foto) }); };
+  viva.pega = pega;
+  useEffect(() => { pega(); return () => { viva.tick = viva.pega = null; }; }, []);
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [S.chat.length, viva.on, viva.texto.length >> 6]);
   useEffect(() => { if (opt?.foto) aviso('Toque na câmera para mandar a foto'); }, []);
   const mandar = async (texto) => {
@@ -45,7 +48,13 @@ export function Coach({ opt }) {
       S.chat.push({ id: id(), de: 'ia', texto: r || (cartoes.length ? 'Confira e aplique:' : 'Não veio resposta. Tente de novo.'), cartoes });
     } catch (e) {
       if (viva.ctl.signal.aborted) { if (viva.texto || cartoes.length) S.chat.push({ id: id(), de: 'ia', texto: viva.texto || 'Parei aqui.', cartoes }); }
-      else { setErro(e?.message || 'A IA não respondeu. Tente de novo.'); const u = S.chat.pop(); setT(u.texto); if (foto) setImg({ blob: foto, url: URL.createObjectURL(foto) }); }
+      else {
+        const msg = e?.message || 'A IA não respondeu. Tente de novo.';
+        // O que já chegou fica na conversa; sem nada, a pergunta volta para a caixa.
+        if (viva.texto || cartoes.length) { S.chat.push({ id: id(), de: 'ia', texto: viva.texto || 'Confira e aplique:', cartoes }); viva.volta = { erro: `A resposta parou no meio. ${msg}` }; }
+        else { const u = S.chat.pop(); viva.volta = { erro: msg, texto: u.texto, foto }; }
+        viva.pega?.();
+      }
     } finally { viva.on = false; viva.texto = ''; salvar('chat'); viva.tick?.(); }
   };
   return html`<main class="coach"><${Topo} titulo="Coach">${S.chat.length > 0 && !viva.on && html`<button class="link" onClick=${() => { const a = S.chat; S.chat = []; salvar('chat'); aviso('Conversa limpa', () => { S.chat = a; salvar('chat'); }); }}>Limpar</button>`}<//>

@@ -11,6 +11,14 @@ App web instalável (PWA) para montar ficha, registrar treino, controlar dieta e
 - `js/conta.js`: conta, turmas e cópia dos dados no Supabase. O banco está em `supabase/`.
 - `js/telas/`: uma tela por arquivo.
 
+## Publicar no GitHub Pages
+
+1. Em Settings, General, Change visibility, deixe o repositório público (no plano grátis o Pages só funciona assim).
+2. Em Settings, Pages, escolha Deploy from a branch, `main` e `/ (root)`.
+3. No iPhone, abra o endereço no Safari e use Compartilhar, Adicionar à Tela de Início.
+
+O arquivo `.nojekyll` faz o Pages entregar a pasta como está. A chave da IA nunca entra no repositório: cada pessoa cola a sua no app, em Perfil, IA. A chave do Supabase em `js/conta.js` é a pública; quem protege os dados são as regras em `supabase/migrations`.
+
 ## O que faz
 
 - Treino: fichas com bi-set, aquecimento, drop-set e falha, carga sugerida, descanso, anilhas, semana leve, mapa dos músculos.

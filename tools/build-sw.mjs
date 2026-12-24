@@ -6,7 +6,7 @@ const lista = (d) => readdirSync(raiz + d, { withFileTypes: true }).flatMap((e) 
 const arquivos = ['index.html', 'manifest.webmanifest', ...['css/', 'js/', 'data/', 'vendor/', 'fonts/', 'img/'].flatMap(lista)].sort();
 const h = createHash('sha256');
 for (const a of arquivos) h.update(a).update(readFileSync(raiz + a));
-const nucleo = arquivos.filter((a) => !a.startsWith('img/ex/')), fotos = arquivos.filter((a) => a.startsWith('img/ex/'));
+const nucleo = arquivos.filter((a) => !a.startsWith('img/ex/') && !a.endsWith('.md')), fotos = arquivos.filter((a) => a.startsWith('img/ex/'));
 writeFileSync(raiz + 'sw.js', `// Gerado por tools/build-sw.mjs. Não edite à mão.
 const VERSAO = 'barra-${h.digest('hex').slice(0, 12)}', FOTOS = 'barra-fotos';
 const NUCLEO = ${JSON.stringify(['./', ...nucleo])};

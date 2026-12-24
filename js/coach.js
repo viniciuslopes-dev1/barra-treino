@@ -13,6 +13,7 @@ Como agir:
 - Recomende uma mudança por vez, a mais importante.
 - Para criar ou mudar ficha, lançar comida ou mudar metas, use as ferramentas propor_*. Elas mostram um cartão que ele confere e aplica. Nunca diga que já salvou: diga que está no cartão para ele confirmar.
 - Antes de propor ficha, use buscar_exercicio para pegar os ids certos. Antes de lançar comida, use buscar_alimento e calcule as gramas; se não achar, estime e avise.
+- Se ele contar o que comeu ontem, use dia "ontem" em propor_refeicao. O campo cartoes_recentes diz o que você já propôs e se ele aplicou: para corrigir um cartão que ele não aplicou, mande outro completo.
 - Em foto de prato, diga o que você vê, as gramas estimadas e o que é incerto (óleo, molho, tamanho do prato).
 - Pedido de cardápio: use propor_cardapio com comida comum no Brasil, fechando as metas dele por dia. Se os dias forem iguais, mande um cartão só com todos os dias. Rótulo em foto: use propor_alimento com os valores convertidos para 100 g.
 - Texto simples: parágrafos curtos, listas com "- " e **negrito** quando ajudar. Sem tabelas e sem títulos.
@@ -40,17 +41,44 @@ export function contexto() {
     ultimos_treinos: S.treinos.slice(-6).map((x) => ({ data: x.data, nome: x.nome, itens: x.itens.map((i) => `${ex(i.ex).nome}: ${C.feitas(i).map((s) => `${s.kg}x${s.reps}${s.rir != null ? ` RIR${s.rir}` : ''}`).join(', ')}`) })),
     semana_leve: S.descarga, cardapio_dias_preenchidos: Object.keys(S.plano).filter((k) => Object.keys(S.plano[k]).length).map(Number),
     series_7_dias: C.seriesPorMusculo(S.treinos, exs, C.somaDias(h, -6), h),
+    cartoes_recentes: S.chat.flatMap((m) => m.cartoes || []).slice(-6).map(resumoCartao),
     alertas_do_app: insights(S, exs, h).slice(0, 5).map((i) => i.titulo),
   };
+}
+
+/** O que cada cartão propôs, para a IA lembrar na mensagem seguinte. */
+function resumoCartao(c) {
+  const nomes = (l) => l.map((i) => `${i.nome} ${i.q} g, ${i.kcal} kcal`).join('; ');
+  const o = { tipo: c.tipo, situacao: c.feito ? 'aplicado' : 'ainda não aplicado' };
+  if (c.tipo === 'ficha') return { ...o, nome: c.nome, substituir_id: c.alvo || undefined, exercicios: c.itens.map((i) => `${i.ex} ${i.series}x${i.min}-${i.max}, descanso ${i.desc} s`) };
+  if (c.tipo === 'refeicao') return { ...o, dia: c.dia, refeicao: c.ref, itens: nomes(c.itens) };
+  if (c.tipo === 'cardapio') return { ...o, dias: c.dias, refeicoes: c.refs.map((r) => `${r.ref}: ${nomes(r.itens)}`) };
+  return { ...o, nome: c.nome, kcal: c.kcal, prot: c.prot, carb: c.carb, gord: c.gord };
 }
 
 const num = { type: 'number' }, txt = { type: 'string' }, int = { type: 'integer' };
 const obj = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false });
 
+/** Confere o que a IA mandou contra o esquema. Nenhum dos dois caminhos garante isso, e um campo faltando viraria NaN no diário. */
+function confere(e, v, onde = 'entrada') {
+  const falha = (m) => { throw new Error(`${onde}: ${m}.`); };
+  if (e.type === 'object') {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) falha('esperava um objeto');
+    for (const k of e.required) if (v[k] == null) falha(`falta ${k}`);
+    for (const k of Object.keys(e.properties)) if (v[k] != null) confere(e.properties[k], v[k], `${onde}.${k}`);
+  } else if (e.type === 'array') {
+    if (!Array.isArray(v)) falha('esperava uma lista');
+    v.forEach((x, i) => confere(e.items, x, `${onde}[${i}]`));
+  } else if (e.type === 'number' || e.type === 'integer') {
+    if (typeof v !== 'number' || !Number.isFinite(v)) falha('esperava um número');
+  } else if (typeof v !== e.type) falha(`esperava ${e.type}`);
+  if (e.enum && !e.enum.includes(v)) falha(`use um destes: ${e.enum.join(', ')}`);
+}
+
 /** Ferramentas da IA. `propor` recebe o cartão que a tela mostra para o usuário confirmar. */
 export function ferramentas(propor) {
   const cartao = (c) => { propor({ id: id(), ...c }); return 'Cartão mostrado. O usuário ainda precisa tocar em aplicar.'; };
-  return [
+  const lista = [
     { name: 'buscar_alimento', description: 'Busca na tabela de alimentos do app. Devolve valores por 100 g.', schema: obj({ termo: txt }),
       run: ({ termo }) => buscarAl(termo).slice(0, 8).map((a) => ({ nome: a.nome, kcal: a.kcal, prot: a.p, carb: a.c, gord: a.g })) },
     { name: 'buscar_exercicio', description: `Busca exercícios do app por nome, por músculo ou pelos dois. Músculos: ${Object.keys(NOMES).join(', ')}.`, schema: obj({ termo: txt, musculo: { type: 'string', enum: Object.keys(NOMES) } }, []),
@@ -65,11 +93,11 @@ export function ferramentas(propor) {
         if (substituir_id && !S.rotinas.some((r) => r.id === substituir_id)) throw new Error('substituir_id não existe.');
         return cartao({ tipo: 'ficha', nome: String(nome), alvo: substituir_id || null, itens: itens.map((i) => ({ ex: i.exercicio_id, series: lim(i.series, 1, 10), min: lim(i.rep_min, 1, 50), max: lim(Math.max(i.rep_max, i.rep_min), 1, 60), desc: lim(i.descanso_seg, 0, 600), inc: 2.5, obs: i.obs || '', ...(i.aquecimento > 0 ? { aq: lim(i.aquecimento, 0, 3) } : {}), ...(i.tecnica_ultima_serie === 'drop_set' ? { tec: 'D' } : i.tecnica_ultima_serie === 'falha' ? { tec: 'F' } : {}), ...(i.biset_com_proximo ? { bi: true } : {}) })) });
       } },
-    { name: 'propor_refeicao', description: 'Mostra alimentos para o usuário lançar no diário de hoje. Macros são do total da porção, não por 100 g.',
-      schema: obj({ refeicao: { type: 'string', enum: REFS }, itens: { type: 'array', items: obj({ nome: txt, gramas: num, kcal: num, prot: num, carb: num, gord: num }) } }),
-      run: ({ refeicao, itens }) => {
+    { name: 'propor_refeicao', description: 'Mostra alimentos para o usuário lançar no diário, hoje se não disser o dia. Macros são do total da porção, não por 100 g.',
+      schema: obj({ refeicao: { type: 'string', enum: REFS }, dia: { type: 'string', enum: ['hoje', 'ontem'] }, itens: { type: 'array', items: obj({ nome: txt, gramas: num, kcal: num, prot: num, carb: num, gord: num }) } }, ['refeicao', 'itens']),
+      run: ({ refeicao, dia, itens }) => {
         if (!REFS.includes(refeicao) || !itens.length) throw new Error(`refeicao deve ser uma de: ${REFS.join(', ')}, com pelo menos um item.`);
-        return cartao({ tipo: 'refeicao', ref: refeicao, itens: comidas(itens) });
+        return cartao({ tipo: 'refeicao', dia: C.somaDias(hoje(), dia === 'ontem' ? -1 : 0), ref: refeicao, itens: comidas(itens) });
       } },
     { name: 'propor_cardapio', description: 'Mostra o cardápio completo de um ou mais dias da semana para o usuário salvar. Daí sai a lista de compras. Macros são do total da porção.',
       schema: obj({ dias: { type: 'array', items: { type: 'integer' }, description: '0 = segunda, 6 = domingo' }, refeicoes: { type: 'array', items: obj({ refeicao: { type: 'string', enum: REFS }, itens: { type: 'array', items: obj({ nome: txt, gramas: num, kcal: num, prot: num, carb: num, gord: num }) } }) } }),
@@ -95,16 +123,19 @@ export function ferramentas(propor) {
         return cartao({ tipo: 'metas', kcal: Math.round(kcal), prot: Math.round(prot), carb: Math.round(carb), gord: Math.round(gord), motivo: String(motivo) });
       } },
   ];
+  return lista.map((f) => ({ ...f, run: (i) => { confere(f.schema, i ?? {}); return f.run(i ?? {}); } }));
 }
 function comidas(l) {
   const its = l.map((i) => ({ nome: String(i.nome), q: r1(+i.gramas), kcal: Math.round(+i.kcal), p: r1(+i.prot), c: r1(+i.carb), g: r1(+i.gord) }));
   if (its.some((i) => !(i.q > 0) || [i.kcal, i.p, i.c, i.g].some((v) => !Number.isFinite(v) || v < 0))) throw new Error('Valores precisam ser números positivos.');
+  const demais = its.find((i) => i.kcal > i.q * 9.1 || i.p + i.c + i.g > i.q * 1.05);
+  if (demais) throw new Error(`${demais.nome}: calorias ou macros não cabem em ${demais.q} g. Mande os valores do total da porção.`);
   return its;
 }
 const lim = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
 
 export function aplicar(c) {
-  if (c.tipo === 'refeicao') lancar(hoje(), c.ref, c.itens);
+  if (c.tipo === 'refeicao') lancar(c.dia || hoje(), c.ref, c.itens);
   if (c.tipo === 'metas') { S.metas = { ...S.metas, kcal: c.kcal, prot: c.prot, carb: c.carb, gord: c.gord }; salvar('base'); }
   if (c.tipo === 'alimento') { S.alimentos.push({ id: 'm' + id(), nome: c.nome, porcao: c.porcao, kcal: c.kcal, p: c.prot, c: c.carb, g: c.gord, proprio: 1 }); salvar('base'); }
   if (c.tipo === 'cardapio') { const p = { ...S.plano }; for (const d of c.dias) { p[d] = {}; for (const r of c.refs) p[d][r.ref] = (p[d][r.ref] || []).concat(r.itens.map((i) => ({ ...i, id: id() }))); } S.plano = p; salvar('base'); }
@@ -129,6 +160,15 @@ export async function perguntar({ mensagens, imagem, onTexto, propor, sinal }) {
   return noClaude() ? peloClaude({ ms, tools, imagem, onTexto, sinal }) : pelaChave({ ms, tools, imagem, onTexto, sinal });
 }
 
+const CORTADA = '\n\n(A resposta foi cortada por tamanho. Peça para continuar.)', RECUSA = 'Não posso ajudar com esse pedido. Tente perguntar de outro jeito.';
+const ERRO_CLAUDE = {
+  not_granted: 'Você precisa permitir que esta página use o Claude. Feche e abra o app, mande de novo e toque em permitir.',
+  sampling_disabled: 'O Claude não está disponível para esta conta.', session_expired: 'Entre de novo na sua conta do Claude.',
+  images_unavailable: 'Esta visualização não aceita foto. Descreva o prato em texto.', image_rejected: 'Não consegui usar esta foto. Tente outra.',
+  tools_unavailable: 'Atualize o app do Claude para usar o coach.', prompt_too_large: 'A conversa ficou grande demais. Toque em Limpar e mande de novo.',
+  empty_completion: 'Não veio resposta. Tente perguntar de outro jeito.', refused: RECUSA,
+};
+
 async function peloClaude({ ms, tools, imagem, onTexto, sinal }) {
   const sample = await window.claude.use('sample');
   if (!sample) throw new Error('A IA não está disponível nesta visualização.');
@@ -138,29 +178,53 @@ async function peloClaude({ ms, tools, imagem, onTexto, sinal }) {
       modelTier: 'complex', signal: sinal, onText: ({ text }) => onTexto(text), ...(imagem ? { images: [imagem] } : {}),
       tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.schema, execute: async (i) => t.run(i) })),
     });
-    return r.text;
+    return r.text + (r.truncated ? CORTADA : '');
   } catch (e) {
-    if (e?.code === 'not_granted') throw new Error('Você precisa permitir que esta página use o Claude. Mande de novo e toque em permitir.');
-    if (e?.code === 'rate_limited') throw new Error('Limite de uso atingido. Espere alguns minutos e mande de novo.');
-    throw e;
+    if (e?.code === 'refused') onTexto('');
+    if (e?.code === 'rate_limited') throw new Error(e.reason === 'usage_limit' ? 'Você chegou ao limite de uso do seu plano do Claude. Tente mais tarde.' : 'Muitos pedidos seguidos. Espere alguns minutos e mande de novo.');
+    console.error(e);
+    throw new Error(ERRO_CLAUDE[e?.code] || 'A IA não respondeu. Tente de novo.');
   }
 }
 
 let sdk;
-async function pelaChave({ ms, tools, imagem, onTexto, sinal }) {
+// A chave é do próprio dono do app e fica só neste aparelho; por isso a chamada sai direto do navegador.
+async function abrirCliente(chave) {
   if (!navigator.onLine) throw new Error('A IA precisa de internet. O resto do app funciona sem.');
-  const { Anthropic, betaTool } = await (sdk ||= import('../vendor/anthropic.js'));
-  // A chave é do próprio dono do app e fica só neste aparelho; por isso a chamada sai direto do navegador.
-  const client = new Anthropic({ apiKey: S.cfg.chave, dangerouslyAllowBrowser: true });
+  const m = await (sdk ||= import('../vendor/anthropic.js').catch(() => { sdk = null; throw new Error('Não consegui carregar a IA. Confira sua internet.'); }));
+  return { ...m, client: new m.Anthropic({ apiKey: chave, dangerouslyAllowBrowser: true }) };
+}
+function explica(A, e) {
+  if (!(e instanceof A.AnthropicError)) return e;
+  console.error(e);
+  const s = e.status;
+  if (e instanceof A.APIConnectionError) return new Error('Não consegui falar com a IA. Confira sua internet.');
+  if (s === 401) return new Error('A chave da IA não foi aceita. Confira em Perfil.');
+  if (s === 402 || (s === 400 && /credit balance/i.test(e.message))) return new Error('Sua conta da API está sem crédito. Coloque crédito em platform.claude.com.');
+  if (s === 403 || s === 404) return new Error('Sua chave não tem acesso a este modelo. Escolha outro em Perfil.');
+  if (s === 413) return new Error('A mensagem ficou grande demais. Toque em Limpar e mande de novo.');
+  if (s === 429) return new Error('Limite de uso da sua chave atingido. Espere um minuto. Se continuar, confira o limite de gasto em platform.claude.com.');
+  if (s >= 500) return new Error('A IA está sobrecarregada agora. Tente de novo em alguns minutos.');
+  return new Error('A IA não respondeu. Tente de novo.');
+}
+
+/** Pergunta à Anthropic se a chave vale e enxerga o modelo. Não gasta crédito. */
+export async function testarChave(chave, modelo) {
+  const { Anthropic, client } = await abrirCliente(chave);
+  try { await client.models.retrieve(modelo); } catch (e) { const x = explica(Anthropic, e); x.recusada = [401, 403, 404].includes(e?.status); throw x; }
+}
+
+async function pelaChave({ ms, tools, imagem, onTexto, sinal }) {
+  const { Anthropic, betaTool, client } = await abrirCliente(S.cfg.chave);
   if (imagem) {
-    const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(imagem); });
+    const b64 = await new Promise((ok, er) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => er(new Error('Não consegui ler a foto.')); r.readAsDataURL(imagem); });
     const u = ms[ms.length - 1];
     u.content = [{ type: 'image', source: { type: 'base64', media_type: imagem.type, data: b64 } }, { type: 'text', text: u.content }];
   }
   let total = '';
   try {
     const runner = client.beta.messages.toolRunner({
-      model: S.cfg.modelo, max_tokens: 16000, max_iterations: 10, stream: true, thread: false,
+      model: S.cfg.modelo, max_tokens: 32000, max_iterations: 10, stream: true, thread: false,
       thinking: { type: 'adaptive' }, output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       system: [{ type: 'text', text: PAPEL, cache_control: { type: 'ephemeral' } }],
@@ -172,17 +236,11 @@ async function pelaChave({ ms, tools, imagem, onTexto, sinal }) {
       if (total && !total.endsWith('\n\n')) total += '\n\n';
       stream.on('text', (delta) => { total += delta; onTexto(total); });
       fim = await stream.finalMessage();
+      // Só roda ferramenta de resposta completa: pedido cortado no meio pode vir com dados pela metade.
+      if (!['tool_use', 'pause_turn'].includes(fim.stop_reason)) break;
     }
-    if (fim?.stop_reason === 'refusal') return total.trim() || 'Não posso ajudar com esse pedido. Tente perguntar de outro jeito.';
-    if (fim?.stop_reason === 'max_tokens') total += '\n\n(A resposta foi cortada por tamanho. Peça para continuar.)';
+    if (fim?.stop_reason === 'refusal') return RECUSA;
+    if (fim?.stop_reason === 'max_tokens') total += CORTADA;
     return total.trim();
-  } catch (e) {
-    if (e instanceof Anthropic.APIUserAbortError) throw e;
-    if (e instanceof Anthropic.AuthenticationError) throw new Error('A chave da IA não foi aceita. Confira em Perfil.');
-    if (e instanceof Anthropic.PermissionDeniedError) throw new Error('Sua chave não tem acesso a este modelo.');
-    if (e instanceof Anthropic.RateLimitError) throw new Error('Limite de uso atingido. Espere um minuto e mande de novo.');
-    if (e instanceof Anthropic.APIConnectionError) throw new Error('Não consegui falar com a IA. Confira sua internet.');
-    if (e instanceof Anthropic.APIError && /credit/i.test(e.message)) throw new Error('Sua conta da API está sem crédito.');
-    throw e;
-  }
+  } catch (e) { throw sinal?.aborted ? e : explica(Anthropic, e); }
 }

@@ -13,3 +13,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## Anybody (`fonts/anybody.woff2`)
 
 Copyright 2020 The Anybody Project Authors (https://github.com/Etcetera-Type-Co/Anybody). SIL Open Font License 1.1: https://openfontlicense.org
+
+## Outros itens com licença MIT
+
+O texto da licença MIT acima vale para cada um, com o respectivo aviso:
+
+- Preact (`vendor/preact-htm.js`): Copyright (c) 2015-present Jason Miller
+- supabase-js (`vendor/supabase.js`): Copyright (c) 2020 Supabase
+- Phosphor Icons (`js/arte.js`): Copyright (c) 2023 Phosphor Icons
+- Fluent Emoji (`img/`): Copyright (c) Microsoft Corporation
+- tabela_taco (`data/foods.json`): Copyright (c) 2023 Marcelo Santos
+
+## Itens com licença Apache 2.0
+
+Texto: https://www.apache.org/licenses/LICENSE-2.0
+
+- htm (`vendor/preact-htm.js`)
+- SDK da Anthropic para TypeScript (`vendor/anthropic.js`)
+- ZXing para JavaScript (`vendor/barras.js`)
