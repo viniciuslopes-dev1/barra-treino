@@ -26,16 +26,14 @@ function Campos({ p, muda, peso, setPeso }) {
 const Conta = ({ m }) => html`<div class="cx resumo-meta"><p><b>${mil(m.kcal)} kcal</b> por dia<br /><span class="nota">Você gasta perto de ${mil(m.gasto)}.</span></p><div class="fatos"><div class="fato"><span>Proteína</span><b>${m.prot} g</b></div><div class="fato"><span>Carbo</span><b>${m.carb} g</b></div><div class="fato"><span>Gordura</span><b>${m.gord} g</b></div></div>${m.noPiso && html`<p class="nota">Parei no mínimo seguro. A perda vai ser mais lenta que o ritmo escolhido.</p>`}</div>`;
 
 export function Inicio() {
-  const [p, setP] = useState({ sexo: '', atividade: 1.5, ritmo: 0.75 }), [peso, setPeso] = useState(null), [msg, setMsg] = useState(''), [entra, setEntra] = useState(false);
-  const arq = useRef(), ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso);
+  const [p, setP] = useState({ sexo: '', atividade: 1.5, ritmo: 0.75 }), [peso, setPeso] = useState(null), [entra, setEntra] = useState(false), [traz, setTraz] = useState(false);
+  const ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso);
   const comecar = () => { S.perfil = p; S.metas = m; S.pesos[hoje()] = peso; salvar('base'); scrollTo(0, 0); };
   return html`<main class="inicio"><div class="capa"><p class="marca-nome"><${Simbolo} t="44" />Barra</p><${Foguinho} forca="3" t="132" adesivo /><h1>Vamos calcular suas metas</h1><p>Com seis respostas o app estima quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
     <div class="miolo"><${Campos} p=${p} muda=${(x) => setP({ ...p, ...x })} peso=${peso} setPeso=${setPeso} />
     ${m && html`<${Conta} m=${m} />`}
     <button class="bt" disabled=${!ok} onClick=${comecar}>Começar</button>
-    <div class="trocas">${!noClaude() && html`<button class="link" onClick=${() => setEntra(true)}>Entrar na minha conta</button>`}<button class="link" onClick=${() => arq.current.click()}>Já tenho um backup</button></div>${entra && html`<${FolhaConta} modo="entrar" fechar=${() => setEntra(false)} />`}
-    <input ref=${arq} type="file" accept=".json,application/json" hidden onChange=${async (e) => { try { await importar(await e.target.files[0].text()); } catch (x) { setMsg(x.message); } }} />
-    ${msg && html`<p class="erro" role="alert">${msg}</p>`}
+    <div class="trocas">${!noClaude() && html`<button class="link" onClick=${() => setEntra(true)}>Entrar na minha conta</button>`}<button class="link" onClick=${() => setTraz(true)}>Já tenho um backup</button></div>${traz && html`<${Folha} titulo="Trazer backup" fechar=${() => setTraz(false)}><p>Escolha o arquivo do backup ou cole o texto que você copiou no outro app.</p><${Trazer} fim=${() => scrollTo(0, 0)} /><//>`}${entra && html`<${FolhaConta} modo="entrar" fechar=${() => setEntra(false)} />`}
     <p class="nota">Isto não substitui médico ou nutricionista. Se você tem alguma doença, usa remédio contínuo ou está grávida, fale com um antes de fazer déficit.</p></div></main>`;
 }
 
@@ -94,8 +92,16 @@ export function Chave({ fechar }) {
     ${g ? html`<p class="nota">No plano grátis, o Google pode usar o que você manda para melhorar os produtos dele, e pessoas podem ler. Por isso o app não envia idade, pesagens, medidas, sono nem fome. Vão sua pergunta, a foto, sexo, altura, metas, tendência do peso, treinos e o que comeu. Não escreva dados pessoais nem mande foto com rosto.</p><p class="nota">A cota diária é do Google e pode mudar. A chave fica só neste aparelho e não entra no backup.</p>`
       : html`<p class="nota">A chave fica só neste aparelho e não entra no backup. Quando você usa a IA, sua pergunta e um resumo dos seus dados vão para a Anthropic. O uso da API é cobrado à parte da assinatura do Claude.</p>`}<//>`;
 }
+/** Backup por arquivo ou por texto colado. A versão de dentro do Claude só consegue copiar texto. */
+function Trazer({ fim }) {
+  const [txt, setTxt] = useState(''), [msg, setMsg] = useState(''), arq = useRef();
+  const trazer = async (t) => { try { await importar(t); aviso('Backup importado'); fim(); } catch (e) { setMsg(e.message); } };
+  return html`<button class="bt fraco" onClick=${() => arq.current.click()}>Escolher arquivo</button><input ref=${arq} type="file" accept=".json,application/json" hidden onChange=${async (e) => e.target.files[0] && trazer(await e.target.files[0].text())} />
+    <label class="campo"><span>Ou cole o backup copiado</span><textarea rows="3" value=${txt} onInput=${(e) => setTxt(e.target.value)} /></label>${txt && html`<button class="bt fraco" onClick=${() => trazer(txt)}>Importar texto</button>`}
+    ${msg && html`<p class="erro" role="alert">${msg}</p>`}`;
+}
 function Backup({ fechar }) {
-  const [txt, setTxt] = useState(''), [msg, setMsg] = useState(''), [apaga, setApaga] = useState(false), arq = useRef(), dentro = noClaude();
+  const [msg, setMsg] = useState(''), [apaga, setApaga] = useState(false), dentro = noClaude();
   const [pronto, setPronto] = useState(null);
   useEffect(() => { exportar().then(setPronto, () => setMsg('Não consegui montar o backup.')); }, []);
   const levar = async () => {
@@ -104,13 +110,11 @@ function Backup({ fechar }) {
       await entregar(`barra-backup-${hoje()}.json`, pronto, 'application/json');
     } catch (e) { if (e.name !== 'AbortError') setMsg('Não consegui exportar. Tente de novo.'); }
   };
-  const trazer = async (t) => { try { await importar(t); aviso('Backup importado'); fechar(); } catch (e) { setMsg(e.message); } };
   return html`<${Folha} titulo="Backup" fechar=${fechar}>
     <p>${dentro ? 'Copie tudo e cole no app instalado para levar seus dados.' : 'Guarde o arquivo no iCloud ou mande para você mesmo. Se apagar o app do iPhone, os dados vão junto.'}</p>
     <button class="bt" disabled=${!pronto} onClick=${levar}>${dentro ? 'Copiar backup' : 'Exportar backup'}</button>
     <h3>Importar</h3><p class="nota">Substitui o que está no app agora.</p>
-    <button class="bt fraco" onClick=${() => arq.current.click()}>Escolher arquivo</button><input ref=${arq} type="file" accept=".json,application/json" hidden onChange=${async (e) => e.target.files[0] && trazer(await e.target.files[0].text())} />
-    <label class="campo"><span>Ou cole o backup copiado</span><textarea rows="3" value=${txt} onInput=${(e) => setTxt(e.target.value)} /></label>${txt && html`<button class="bt fraco" onClick=${() => trazer(txt)}>Importar texto</button>`}
+    <${Trazer} fim=${fechar} />
     ${msg && html`<p class="erro" role="alert">${msg}</p>`}
     <button class="link perigo" onClick=${() => setApaga(true)}>Apagar todos os dados</button>
     ${apaga && html`<${Confirma} titulo="Apagar todos os dados?" texto="Treinos, diário, pesos e fotos somem deste app. Não dá para desfazer. Exporte um backup antes se quiser guardar." acao="Apagar tudo" fazer=${apagarTudo} fechar=${() => setApaga(false)} />`}<//>`;
