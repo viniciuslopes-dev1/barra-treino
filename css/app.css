@@ -203,4 +203,4 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:400;font
 .cx{display:grid;gap:12px}
 .cx>.corpo{width:240px;justify-self:center}
 /* Telas de 320 a 374 px */
-@media(max-width:374px){.barra[style*="--n:8"]>:nth-child(even):not(.hj) .rotulo{visibility:hidden}.barra[style*="--n:8"] .rotulo{white-space:nowrap}.descanso span{display:none}.descanso>div{justify-content:flex-end}.descanso b{margin-right:auto}.painel.com-letra{grid-template-columns:72px 1fr}.letrona{font-size:128px;margin-left:-22px;height:92px}.faixa{gap:8px;font-size:14px}.muro-linha p{font-size:15px}.gira{padding:0 10px;font-size:13px}}
+@media(max-width:374px){.barra.n8>:nth-child(odd) .rotulo{visibility:hidden}.barra.n8 .rotulo{white-space:nowrap}.descanso span{display:none}.descanso>div{justify-content:flex-end}.descanso b{margin-right:auto}.painel.com-letra{grid-template-columns:72px 1fr}.letrona{font-size:128px;margin-left:-22px;height:92px}.faixa{gap:8px;font-size:14px}.muro-linha p{font-size:15px}.gira{padding:0 10px;font-size:13px}}

@@ -7,7 +7,7 @@ export const Simbolo = ({ t = 40, rotulo }) => html`<svg class="simbolo" width=$
  * A barra carregada, vista de lado. Cada anilha é um valor de 0 a 1 e a altura mostra quanto pesa.
  * itens: [{ v, rot, tipo: 'tr' | '', hj, fut, aria, toque }]
  */
-export const Barra = ({ itens, rotulo }) => html`<div class="barra" role="group" aria-label=${rotulo} style=${`--n:${itens.length}`}>${itens.map((x, i) => {
+export const Barra = ({ itens, rotulo }) => html`<div class=${`barra n${itens.length}`} role="group" aria-label=${rotulo} style=${`--n:${itens.length}`}>${itens.map((x, i) => {
   const dentro = html`<span class="vao"><u class=${x.v > 0 ? x.tipo || '' : 'oca'} style=${`height:${x.v > 0 ? Math.round(18 + Math.min(1, x.v) * 82) : 30}%;--i:${i}`} /></span><span class="rotulo">${x.rot}</span>`, c = (x.hj ? 'hj' : '') + (x.fut ? ' fut' : '');
   return x.toque ? html`<button key=${i} class=${c} disabled=${x.fut} aria-label=${x.aria} onClick=${x.toque}>${dentro}</button>` : html`<div key=${i} class=${c} role="img" aria-label=${x.aria}>${dentro}</div>`;
 })}</div>`;
