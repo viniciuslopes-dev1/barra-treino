@@ -5,7 +5,7 @@ export const S = {
   perfil: null, metas: null, rotinas: [], treinos: [], ativo: null, diario: {}, pesos: {}, medidas: [],
   alimentos: [], refeicoes: [], exercicios: [], chat: [],
   plano: {}, compras: { ok: {}, extras: [] }, descarga: null, lembretes: null,
-  cfg: { chave: '', modelo: 'claude-opus-5-6' }, // só neste aparelho: nunca entra no backup
+  cfg: { provedor: 'gemini', chaveGemini: '', chave: '', modelo: 'claude-opus-5-6' }, // só neste aparelho: nunca entra no backup
 };
 const BASE = ['perfil', 'metas', 'rotinas', 'pesos', 'medidas', 'alimentos', 'refeicoes', 'exercicios', 'plano', 'compras', 'descarga', 'lembretes'];
 const NOVOS = () => ({ plano: {}, compras: { ok: {}, extras: [] }, descarga: null, lembretes: null });
@@ -87,7 +87,7 @@ function aplicar(o) {
   if (o.base) for (const k of BASE) if (o.base[k] !== undefined) S[k] = o.base[k];
   S.ativo = o.ativo || null;
   S.chat = o.chat || [];
-  if (o.cfg) Object.assign(S.cfg, o.cfg);
+  if (o.cfg) Object.assign(S.cfg, o.cfg, o.cfg.chave && !o.cfg.provedor ? { provedor: 'claude' } : {}); // quem já tinha chave do Claude continua nele
   S.treinos = []; S.diario = {};
   for (const [k, v] of Object.entries(o)) {
     if (k.startsWith('t:')) S.treinos.push(...v);

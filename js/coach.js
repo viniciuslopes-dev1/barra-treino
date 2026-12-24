@@ -2,6 +2,7 @@ import * as C from './calc.js';
 import { S, hoje, noClaude, lancar, salvar, id } from './store.js';
 import { buscarAl, buscarEx, ex, histEx, mapaEx } from './dados.js';
 import { insights, NOMES } from './insights.js';
+import * as Gemini from './gemini.js';
 
 export const REFS = ['Café', 'Almoço', 'Lanche', 'Jantar', 'Ceia'];
 export const MODELOS = [['claude-opus-5-6', 'Opus 5.6, o mais capaz'], ['claude-sonnet-5-6', 'Sonnet 5.6, mais barato']];
@@ -25,8 +26,18 @@ Limites:
 
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 
-/** Resumo enxuto do que o app sabe, enviado junto da pergunta. */
-export function contexto() {
+/**
+ * Resumo enxuto do que o app sabe, enviado junto da pergunta. Com `pouco` (Gemini grátis, que pode guardar e ler o que recebe),
+ * ficam de fora idade, pesagens, medidas, sono, fome e energia.
+ */
+export function contexto(pouco = false) {
+  const c = tudo();
+  if (!pouco) return c;
+  const { idade, ...perfil } = c.perfil || {}, { ultimas, ...peso } = c.peso, { agua_ml, passos, cardio_min } = c.hoje_extra;
+  delete c.medidas_ultima;
+  return { ...c, perfil, peso, hoje_extra: { agua_ml, passos, cardio_min } };
+}
+function tudo() {
   const h = hoje(), { perfil, metas } = S, exs = mapaEx();
   const d = S.diario[h] || {}, t = C.somaItens(d.itens), ad = C.aderencia(S.diario, metas, h);
   return {
@@ -148,15 +159,17 @@ export function aplicar(c) {
 
 // ---------- Conversa ----------
 
-export const pronto = () => noClaude() || !!S.cfg.chave;
+const usaGemini = () => S.cfg.provedor === 'gemini';
+export const pronto = () => noClaude() || !!(usaGemini() ? S.cfg.chaveGemini : S.cfg.chave);
 
 /** Manda a conversa e devolve o texto final. `onTexto` recebe o texto até agora. */
 export async function perguntar({ mensagens, imagem, onTexto, propor, sinal }) {
-  const tools = ferramentas(propor);
   const ms = mensagens.slice(-16).map((m) => ({ role: m.de === 'eu' ? 'user' : 'assistant', content: m.texto || '(foto)' }));
   while (ms[0]?.role !== 'user') ms.shift();
   const ult = ms[ms.length - 1];
-  ult.content = `<dados_do_app>\n${JSON.stringify(contexto())}\n</dados_do_app>\n\n${ult.content}`;
+  ult.content = `<dados_do_app>\n${JSON.stringify(contexto(!noClaude() && usaGemini()))}\n</dados_do_app>\n\n${ult.content}`;
+  if (!noClaude() && usaGemini()) return peloGemini({ ms, imagem, onTexto, propor, sinal });
+  const tools = ferramentas(propor);
   return noClaude() ? peloClaude({ ms, tools, imagem, onTexto, sinal }) : pelaChave({ ms, tools, imagem, onTexto, sinal });
 }
 
@@ -187,6 +200,19 @@ async function peloClaude({ ms, tools, imagem, onTexto, sinal }) {
   }
 }
 
+const emBase64 = (blob) => new Promise((ok, er) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => er(new Error('Não consegui ler a foto.')); r.readAsDataURL(blob); });
+
+async function peloGemini({ ms, imagem, onTexto, propor, sinal }) {
+  let cartoes = [];
+  const r = await Gemini.pedir({
+    chave: S.cfg.chaveGemini, sistema: PAPEL, ms, onTexto, sinal, tools: ferramentas((c) => cartoes.push(c)),
+    imagem: imagem && { tipo: imagem.type, b64: await emBase64(imagem) }, recomecar: () => { cartoes = []; onTexto(''); },
+  });
+  if (r.recusou) return RECUSA;
+  cartoes.forEach(propor);
+  return r.texto + (r.cortou ? CORTADA : '');
+}
+
 let sdk;
 // A chave é do próprio dono do app e fica só neste aparelho; por isso a chamada sai direto do navegador.
 async function abrirCliente(chave) {
@@ -208,8 +234,9 @@ function explica(A, e) {
   return new Error('A IA não respondeu. Tente de novo.');
 }
 
-/** Pergunta à Anthropic se a chave vale e enxerga o modelo. Não gasta crédito. */
-export async function testarChave(chave, modelo) {
+/** Pergunta ao provedor se a chave vale. Não gasta crédito nem cota. */
+export async function testarChave(provedor, chave, modelo) {
+  if (provedor === 'gemini') return Gemini.testar(chave);
   const { Anthropic, client } = await abrirCliente(chave);
   try { await client.models.retrieve(modelo); } catch (e) { const x = explica(Anthropic, e); x.recusada = [401, 403, 404].includes(e?.status); throw x; }
 }
@@ -217,7 +244,7 @@ export async function testarChave(chave, modelo) {
 async function pelaChave({ ms, tools, imagem, onTexto, sinal }) {
   const { Anthropic, betaTool, client } = await abrirCliente(S.cfg.chave);
   if (imagem) {
-    const b64 = await new Promise((ok, er) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => er(new Error('Não consegui ler a foto.')); r.readAsDataURL(imagem); });
+    const b64 = await emBase64(imagem);
     const u = ms[ms.length - 1];
     u.content = [{ type: 'image', source: { type: 'base64', media_type: imagem.type, data: b64 } }, { type: 'text', text: u.content }];
   }

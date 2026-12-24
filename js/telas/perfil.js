@@ -73,21 +73,26 @@ function Lembretes({ fechar }) {
     <p class="nota">O app gera um arquivo de calendário com alarme. No iPhone, abra o arquivo e confirme para adicionar todos. Se mudar os horários depois, apague os antigos no Calendário.</p>${msg && html`<p class="erro">${msg}</p>`}<//>`;
 }
 export function Chave({ fechar }) {
-  const [c, setC] = useState(S.cfg.chave), [m, setM] = useState(MODELOS.some(([v]) => v === S.cfg.modelo) ? S.cfg.modelo : MODELOS[0][0]), [msg, setMsg] = useState(''), [indo, setIndo] = useState(false);
+  const [pv, setPv] = useState(S.cfg.provedor), [cs, setCs] = useState({ gemini: S.cfg.chaveGemini, claude: S.cfg.chave }), [m, setM] = useState(MODELOS.some(([v]) => v === S.cfg.modelo) ? S.cfg.modelo : MODELOS[0][0]), [msg, setMsg] = useState(''), [indo, setIndo] = useState(false);
   if (noClaude()) return html`<${Folha} titulo="IA" fechar=${fechar}><p>Aqui a IA usa a sua conta do Claude. Não precisa de chave.</p><//>`;
+  const g = pv === 'gemini';
   const guardar = async () => {
-    const k = c.replace(/\s/g, ''); let nota = k ? 'IA ligada' : 'Chave removida';
+    const k = cs[pv].replace(/\s/g, ''); let nota = k ? 'IA ligada' : 'Chave removida';
     if (k) {
+      if (g === k.startsWith('sk-ant-')) return setMsg(g ? 'Esta chave é do Claude. Escolha Claude acima ou cole a do Gemini.' : 'Esta não parece uma chave do Claude. Ela começa com sk-ant-.');
       setMsg(''); setIndo(true);
-      try { await testarChave(k, m); } catch (e) { if (e.recusada) { setIndo(false); return setMsg(e.message.replace(' Confira em Perfil.', ' Copie de novo e confira se ela está ativa.').replace(' em Perfil', ' abaixo')); } nota = 'Chave salva, mas não consegui conferir agora'; }
+      try { await testarChave(pv, k, m); } catch (e) { if (e.recusada) { setIndo(false); return setMsg(e.message.replace(' Confira em Perfil.', ' Copie de novo e confira se ela está ativa.').replace(' em Perfil', ' abaixo')); } nota = 'Chave salva, mas não consegui conferir agora'; }
     }
-    S.cfg.chave = k; S.cfg.modelo = m; salvar('cfg'); aviso(nota); fechar();
+    Object.assign(S.cfg, { provedor: pv, modelo: m, [g ? 'chaveGemini' : 'chave']: k }); salvar('cfg'); aviso(nota); fechar();
   };
   return html`<${Folha} titulo="Ligar a IA" fechar=${fechar} rodape=${html`<button class="bt" disabled=${indo} onClick=${guardar}>${indo ? 'Conferindo a chave' : 'Salvar'}</button>`}>
-    <ol class="passos"><li>Entre em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> e crie uma conta de API.</li><li>Coloque crédito e defina um limite de gasto mensal.</li><li>Crie uma chave só para este app e cole aqui.</li></ol>
-    <${Texto} id="chave" rotulo="Chave da API" tipo="password" ph="sk-ant-..." valor=${c} mudar=${setC} />${msg && html`<p class="erro" role="alert">${msg}</p>`}
-    <${Opcoes} coluna rotulo="Modelo" valor=${m} mudar=${setM} ops=${MODELOS.map(([v, n]) => [v, n])} />
-    <p class="nota">A chave fica só neste aparelho e não entra no backup. Quando você usa a IA, sua pergunta e um resumo dos seus dados vão para a Anthropic. O uso da API é cobrado à parte da assinatura do Claude.</p><//>`;
+    <${Opcoes} rotulo="Qual IA" valor=${pv} mudar=${(v) => { setPv(v); setMsg(''); }} ops=${[['gemini', 'Gemini, grátis'], ['claude', 'Claude, pago']]} />
+    ${g ? html`<ol class="passos"><li>Entre no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> com a sua conta do Google.</li><li>Crie uma chave de API. Não ligue o faturamento.</li><li>Copie a chave e cole aqui.</li></ol>`
+      : html`<ol class="passos"><li>Entre em <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> e crie uma conta de API.</li><li>Coloque crédito e defina um limite de gasto mensal.</li><li>Crie uma chave só para este app e cole aqui.</li></ol>`}
+    <${Texto} key=${pv} id="chave" rotulo=${g ? 'Chave do Gemini' : 'Chave da API'} tipo="password" ph=${g ? 'Cole a chave' : 'sk-ant-...'} valor=${cs[pv]} mudar=${(v) => setCs({ ...cs, [pv]: v })} />${msg && html`<p class="erro" role="alert">${msg}</p>`}
+    ${!g && html`<${Opcoes} coluna rotulo="Modelo" valor=${m} mudar=${setM} ops=${MODELOS.map(([v, n]) => [v, n])} />`}
+    ${g ? html`<p class="nota">No plano grátis, o Google pode usar o que você manda para melhorar os produtos dele, e pessoas podem ler. Por isso o app não envia idade, pesagens, medidas, sono nem fome. Vão sua pergunta, a foto, sexo, altura, metas, tendência do peso, treinos e o que comeu. Não escreva dados pessoais nem mande foto com rosto.</p><p class="nota">A cota diária é do Google e pode mudar. A chave fica só neste aparelho e não entra no backup.</p>`
+      : html`<p class="nota">A chave fica só neste aparelho e não entra no backup. Quando você usa a IA, sua pergunta e um resumo dos seus dados vão para a Anthropic. O uso da API é cobrado à parte da assinatura do Claude.</p>`}<//>`;
 }
 function Backup({ fechar }) {
   const [txt, setTxt] = useState(''), [msg, setMsg] = useState(''), [apaga, setApaga] = useState(false), arq = useRef(), dentro = noClaude();

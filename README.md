@@ -4,7 +4,7 @@ App web instalável (PWA) para montar ficha, registrar treino, controlar dieta e
 
 - `js/calc.js` e `js/insights.js`: contas e conclusões, sem tela. Testes: `npm test`.
 - `js/store.js`: dados no aparelho (IndexedDB) e backup.
-- `js/coach.js`: IA. A chave da API fica só no aparelho de quem usa.
+- `js/coach.js`: IA e suas ferramentas. `js/gemini.js`: a opção grátis. A chave fica só no aparelho de quem usa.
 - `js/nomes.js`: nomes e figuras de comida, lista de compras.
 - `js/barras.js`: código de barras pela câmera e consulta ao Open Food Facts.
 - `js/pontos.js`: pontos do dia e foguinho. `js/niveis.js`: nível de força por músculo.
@@ -24,7 +24,7 @@ O arquivo `.nojekyll` faz o Pages entregar a pasta como está. A chave da IA nun
 - Treino: fichas com bi-set, aquecimento, drop-set e falha, carga sugerida, descanso, anilhas, semana leve, mapa dos músculos.
 - Dieta: diário, 627 alimentos (TACO e alguns extras), código de barras, foto ou rótulo pela IA, cardápio da semana e lista de compras.
 - Evolução: tendência do peso, gasto real, medidas, fotos, força por exercício e conclusões da semana.
-- IA (Claude, com a chave de quem usa): propõe ficha, refeição, cardápio e metas. Nada é gravado sem confirmar.
+- IA (Gemini no plano grátis ou Claude pago, com a chave de quem usa): propõe ficha, refeição, cardápio e metas. Nada é gravado sem confirmar.
 - Duelo: até 100 pontos por dia, semana de segunda a domingo, foguinho de dias seguidos com escudos, turmas de até 10 pessoas com código de convite. Comer menos que a meta não dá ponto.
 - Boneco: nove níveis por músculo, de Frango a Lenda, pela melhor marca em relação ao peso do corpo. As referências são aproximações.
 - Lembretes por arquivo de calendário e backup em JSON.

@@ -39,3 +39,9 @@ test('a IA recebe os cartões que já mostrou', () => {
   const r = contexto().cartoes_recentes[0];
   assert.equal(r.situacao, 'aplicado'); assert.match(r.itens, /Ovo cozido 100 g, 146 kcal/);
 });
+test('o resumo para o plano grátis deixa de fora idade, pesagens e medidas', () => {
+  S.pesos = { [hoje()]: 95 }; S.medidas = [{ data: hoje(), cintura: 101 }];
+  const c = contexto(true), t = JSON.stringify(c);
+  assert.equal(c.perfil.idade, undefined); assert.equal(c.peso.ultimas, undefined); assert.ok(!t.includes('cintura') && !t.includes('fome_1a5'));
+  assert.equal(c.metas.kcal, 2000); assert.equal(contexto().perfil.idade, 30);
+});
