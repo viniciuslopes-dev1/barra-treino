@@ -4,6 +4,7 @@ import { S, salvar, hoje, noClaude, exportar, importar, apagarTudo } from '../st
 import { MODELOS } from '../coach.js';
 import { FolhaLeve } from './treino.js';
 import { Foguinho } from '../foguinho.js';
+import { Simbolo } from '../barra.js';
 import { FolhaConta } from './conta.js';
 import { C as Placar } from '../conta.js';
 
@@ -28,7 +29,7 @@ export function Inicio() {
   const [p, setP] = useState({ sexo: '', atividade: 1.5, ritmo: 0.75 }), [peso, setPeso] = useState(null), [msg, setMsg] = useState(''), [entra, setEntra] = useState(false);
   const arq = useRef(), ok = perfilOk(p, peso), m = ok && C.calculaMetas(p, peso);
   const comecar = () => { S.perfil = p; S.metas = m; S.pesos[hoje()] = peso; salvar('base'); scrollTo(0, 0); };
-  return html`<main class="inicio"><div class="capa"><${Foguinho} forca="3" t="110" adesivo /><h1>Vamos calcular suas metas</h1><p>Com seis respostas o app estima quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
+  return html`<main class="inicio"><div class="capa"><p class="marca-nome"><${Simbolo} t="44" />Barra</p><${Foguinho} forca="3" t="132" adesivo /><h1>Vamos calcular suas metas</h1><p>Com seis respostas o app estima quanto você gasta e quanto comer para emagrecer sem perder músculo.</p></div>
     <div class="miolo"><${Campos} p=${p} muda=${(x) => setP({ ...p, ...x })} peso=${peso} setPeso=${setPeso} />
     ${m && html`<${Conta} m=${m} />`}
     <button class="bt" disabled=${!ok} onClick=${comecar}>Começar</button>

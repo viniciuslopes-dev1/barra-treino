@@ -23,7 +23,14 @@ App web instalável (PWA) para montar ficha, registrar treino, controlar dieta e
 
 ## Identidade
 
-Placa de academia: parede amarela `#FFC60A`, tinta `#16181A`, faixa vermelha `#D8231F`, títulos e números em Barlow Condensed Bold. O mascote é o Foguinho (`js/foguinho.js`). As medalhas são anilhas (`js/placa.js`).
+A marca é a barra carregada. O símbolo é um B feito de uma barra em pé com duas anilhas (`Simbolo`, em `js/barra.js`).
+
+- **Barra:** uma barra de aço atravessa cada tela e cada valor é uma anilha nela. Em Hoje são os dias da semana, em Treino as últimas 8 semanas, em Dieta as refeições, no Duelo a gangorra e em Evolução os 9 níveis.
+- **Cores:** amarelo `#FFC60A`, vermelho `#D8231F`, tinta `#16181A` e branco. Verde `#1E8A4C` e azul `#2259C7` só aparecem como cor de anilha, para separar refeições.
+- **Letra:** Anybody. Larga e pesada em títulos, estreita em dados, sempre reta. Texto corrido usa a letra do sistema.
+- **Forma:** blocos inteiros de cor, sem cartões arredondados. A linha grossa entre as seções é a própria barra.
+- **Movimento:** a anilha desliza e encaixa. Quem pede menos movimento no aparelho não vê a animação.
+- **Foguinho:** o mascote (`js/foguinho.js`) mostra a sequência de dias e não vira enfeite. As medalhas de nível são anilhas (`js/placa.js`).
 
 ## O que a turma vê
 
@@ -38,6 +45,7 @@ Depois de mudar qualquer arquivo, rode `node tools/build-sw.mjs`. Ele atualiza a
 - [Preact](https://github.com/preactjs/preact) e [htm](https://github.com/developit/htm), [SDK da Anthropic](https://github.com/anthropics/anthropic-sdk-typescript).
 - Ícones: [Phosphor](https://github.com/phosphor-icons/core) (MIT). Comidas: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT, Microsoft).
 - Desenho do corpo: js-rich-body-highlighter (MIT, licença em `vendor/LICENCAS.md`), com cores e ajustes próprios.
-- Letra: [Barlow Condensed](https://github.com/jpt/barlow), The Barlow Project Authors (SIL OFL 1.1).
+- Letra: [Anybody](https://github.com/Etcetera-Type-Co/Anybody), The Anybody Project Authors (SIL OFL 1.1).
+- Curva de mola da animação: [Open Props](https://github.com/argyleink/open-props) (MIT), ideia de `--ease-spring`, com valores próprios.
 - [supabase-js](https://github.com/supabase/supabase-js) (MIT).
 - Leitura de código: [ZXing](https://github.com/zxing-js/library) (Apache-2.0). Produtos: [Open Food Facts](https://world.openfoodfacts.org) (ODbL).

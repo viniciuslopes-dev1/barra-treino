@@ -11,7 +11,7 @@ const Fato = ({ n, v, s }) => html`<div class="fato"><span>${n}</span><b>${v}</b
 
 export function Evolucao({ ir, abrirPerfil }) {
   const [aba, setAba] = useState('nivel');
-  return html`<main><${Topo} titulo="Evolução" ir=${ir} abrirPerfil=${abrirPerfil} baixo=${html`<${Segmento} rotulo="Evolução" valor=${aba} mudar=${setAba} ops=${[['nivel', 'Boneco'], ['corpo', 'Corpo'], ['forca', 'Treino'], ['comida', 'Dieta']]} />`} />${aba === 'nivel' ? html`<${Nivel} ir=${ir} />` : html`<div class="miolo">${aba === 'corpo' ? html`<${Corpo} />` : aba === 'forca' ? html`<${Forca} />` : html`<${Comida} />`}</div>`}</main>`;
+  return html`<main><${Topo} cor="carvao" titulo="Evolução" ir=${ir} abrirPerfil=${abrirPerfil} baixo=${html`<${Segmento} rotulo="Evolução" valor=${aba} mudar=${setAba} ops=${[['nivel', 'Boneco'], ['corpo', 'Corpo'], ['forca', 'Treino'], ['comida', 'Dieta']]} />`} />${aba === 'nivel' ? html`<${Nivel} ir=${ir} />` : html`<div class="miolo">${aba === 'corpo' ? html`<${Corpo} />` : aba === 'forca' ? html`<${Forca} />` : html`<${Comida} />`}</div>`}</main>`;
 }
 function Corpo() {
   const h = hoje(), [f, setF] = useState(null), t = C.tendencia(S.pesos), r = C.ritmo(S.pesos, h), pv = C.previsao(S.pesos, S.perfil.metaPeso, h), at = C.pesoAtual(S.pesos), ini = t[0], um = S.medidas[S.medidas.length - 1], pm = S.medidas[0], gord = um && C.gorduraFita(S.perfil, um), vis = t.filter((p) => p.data > C.somaDias(h, -120));

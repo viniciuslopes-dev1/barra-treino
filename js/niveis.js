@@ -3,7 +3,7 @@
 import { forca1rm, pesoAtual } from './calc.js';
 
 export const NIVEIS = [
-  ['Frango', '#E9C98F', 0], ['Ferro', '#7F8B99', 0.35], ['Bronze', '#C4702F', 0.5], ['Prata', '#A9B8C9', 0.7], ['Ouro', '#FFBE0A', 0.9],
+  ['Frango', '#E9C98F', 0], ['Ferro', '#56616E', 0.35], ['Bronze', '#C4702F', 0.5], ['Prata', '#BCC8D4', 0.7], ['Ouro', '#FFBE0A', 0.9],
   ['Platina', '#2FC4AE', 1.1], ['Diamante', '#3E9BFF', 1.3], ['Monstro', '#9A4BFF', 1.5], ['Lenda', '#FF3B2F', 1.75],
 ];
 export const nivel = (nota) => Math.min(8, Math.floor(nota / 100));

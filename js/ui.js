@@ -76,8 +76,6 @@ export const Corpo = ({ series, rotulo }) => { const cor = (m) => { const v = se
 /** Parede pintada do alto de cada aba. */
 export const Topo = ({ titulo, sub, children, cor = '', baixo, ir, abrirPerfil }) => html`<header class=${`muro ${cor}`}><div class="muro-linha"><div><h1>${titulo}</h1>${sub && html`<p>${sub}</p>`}</div><div class="muro-lado">${children}${ir && html`<button class="redondo" aria-label="Coach de IA" onClick=${() => ir('coach')}><${Ic} n="coach" t="24" f /></button>`}${abrirPerfil && html`<button class="redondo" aria-label="Perfil e metas" onClick=${abrirPerfil}><${Ic} n="perfil" t="22" f /></button>`}</div></div>${baixo}</header>`;
 
-/** Anel pequeno de progresso; k de 0 a 1. */
-export const Anel = ({ k, t = 34, children }) => html`<span class="anel" style=${`width:${t}px;height:${t}px`}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" /><circle class="v" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray=${`${Math.min(100, Math.max(0, k * 100))} 100`} /></svg>${children}</span>`;
 export const Faisca = ({ v }) => { if (v.length < 2) return null; const a = Math.min(...v), b = Math.max(...v), y = (x) => 26 - ((x - a) / (b - a || 1)) * 22; return html`<svg class="faisca" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d=${v.map((x, i) => `${i ? 'L' : 'M'}${((i / (v.length - 1)) * 100).toFixed(1)} ${y(x).toFixed(1)}`).join('')} /></svg>`; };
 export const Segmento = ({ rotulo, valor, mudar, ops }) => html`<div class="segmento" role="tablist" aria-label=${rotulo}>${ops.map(([k, n]) => html`<button key=${k} role="tab" aria-selected=${valor === k} onClick=${() => mudar(k)}>${n}</button>`)}</div>`;
 
@@ -125,7 +123,6 @@ export function Colunas({ titulo, dias, alvo, nomeAlvo, un }) {
       <text x=${L} y=${H - 6}>${dataCurta(dias[0].data)}</text><text x=${w - R} y=${H - 6} text-anchor="end">${dataCurta(dias[dias.length - 1].data)}</text>
     </svg></div><p class="nota">Linha tracejada: ${nomeAlvo}.</p></figure>`;
 }
-export const Macros = ({ t, m }) => html`<div class="macros">${[['Proteína', t.p, m.prot, 'p'], ['Carbo', t.c, m.carb, 'c'], ['Gordura', t.g, m.gord, 'g']].map(([n, v, x, c]) => html`<div key=${c} class=${'mac ' + c}><span>${n}</span><i><u style=${`width:${Math.min(100, (v / x) * 100 || 0)}%`} /></i><b>${mil(v)}<small>/${mil(x)} g</small></b></div>`)}</div>`;
 
 // Cada folha tem 14 exercícios empilhados, com o começo do movimento à esquerda e o fim à direita.
 export const Demo = ({ e, grande }) => (e.proprio ? html`<span class=${'demo sem' + (grande ? ' grande' : '')}><${Ic} n="treino" f /></span>`
